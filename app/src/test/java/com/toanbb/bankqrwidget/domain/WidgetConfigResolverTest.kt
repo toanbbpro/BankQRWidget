@@ -1,0 +1,92 @@
+package com.toanbb.bankqrwidget.domain
+
+import com.toanbb.bankqrwidget.domain.logic.WidgetConfigResolver
+import com.toanbb.bankqrwidget.domain.model.BankAccount
+import com.toanbb.bankqrwidget.domain.model.QrSource
+import com.toanbb.bankqrwidget.domain.model.WidgetConfig
+import com.toanbb.bankqrwidget.domain.model.WidgetSize
+import com.toanbb.bankqrwidget.domain.model.WidgetSlot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WidgetConfigResolverTest {
+    @Test
+    fun `sanitize clamps alpha corner radius and normalizes slots`() {
+        val raw = WidgetConfig(
+            widgetId = 10,
+            size = WidgetSize.SIZE_1X4,
+            name = "   ",
+            backgroundAlpha = 0.05f,
+            cornerRadiusDp = 99,
+            slots = listOf(WidgetSlot(slotIndex = 0, accountId = "a1", customLabel = "  Custom  "))
+        )
+
+        val sanitized = WidgetConfigResolver.sanitize(raw)
+        assertEquals("BankQR", sanitized.name)
+        assertEquals(WidgetConfigResolver.MIN_ALPHA, sanitized.backgroundAlpha, 0.001f)
+        assertEquals(WidgetConfigResolver.MAX_CORNER_RADIUS_DP, sanitized.cornerRadiusDp)
+        assertEquals(4, sanitized.slots.size)
+        assertEquals("Custom", sanitized.slots[0].customLabel)
+    }
+
+    @Test
+    fun `resolveSlots uses custom label and falls back when account missing`() {
+        val accounts = listOf(
+            BankAccount(
+                id = "a1",
+                displayName = "Lương",
+                source = QrSource.BankAccount("970436", "0123456")
+            ),
+            BankAccount(
+                id = "a2",
+                displayName = "Ví phụ",
+                source = QrSource.SavedImage("/tmp/qr.jpg")
+            ),
+            BankAccount(
+                id = "a3",
+                displayName = "Quét nhanh",
+                source = QrSource.RawPayload("000201", bankBin = "970422", accountNumber = "999")
+            )
+        )
+        val config = WidgetConfig(
+            widgetId = 5,
+            size = WidgetSize.SIZE_2X2,
+            slots = listOf(
+                WidgetSlot(0, "a1", "VCB Lương"),
+                WidgetSlot(1, "a2", null),
+                WidgetSlot(2, "a3", null),
+                WidgetSlot(3, "deleted-id", null)
+            )
+        )
+
+        val resolved = WidgetConfigResolver.resolveSlots(config, accounts) { bin ->
+            if (bin == "970436") "Vietcombank" else if (bin == "970422") "MBBank" else null
+        }
+
+        assertEquals(4, resolved.size)
+        assertEquals("VCB Lương", resolved[0].label)
+        assertEquals("Vietcombank", resolved[0].subtitle)
+        assertTrue(resolved[0].isAssigned)
+
+        assertEquals("Ví phụ", resolved[1].label)
+        assertEquals("Ảnh QR", resolved[1].subtitle)
+
+        assertEquals("Quét nhanh", resolved[2].label)
+        assertEquals("MBBank", resolved[2].subtitle)
+
+        assertFalse(resolved[3].isAssigned)
+        assertEquals("Chưa gán", resolved[3].label)
+    }
+
+    @Test
+    fun `applyAlpha computes expected ARGB color`() {
+        val argb = WidgetConfigResolver.applyAlpha(0xFF112233L, 1.0f)
+        assertEquals(0xFF112233.toInt(), argb)
+
+        val semi = WidgetConfigResolver.applyAlpha(0xFF000000L, 0.5f)
+        val alpha = (semi ushr 24) and 0xFF
+        assertTrue(alpha in 126..129)
+    }
+}
