@@ -9,6 +9,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -38,6 +41,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -83,12 +87,15 @@ import com.toanbb.bankqrwidget.R
 import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.data.update.ApkInstaller
 import com.toanbb.bankqrwidget.data.update.GitHubReleaseClient
+import com.toanbb.bankqrwidget.domain.model.AppLanguage
+import com.toanbb.bankqrwidget.domain.model.AppThemeMode
 import com.toanbb.bankqrwidget.domain.model.BankAccount
 import com.toanbb.bankqrwidget.domain.model.QrSource
 import com.toanbb.bankqrwidget.domain.model.WidgetConfig
 import com.toanbb.bankqrwidget.domain.update.AvailableUpdate
 import com.toanbb.bankqrwidget.domain.update.UpdateCheckResult
-import com.toanbb.bankqrwidget.domain.qr.VietQrParser
+import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
+import com.toanbb.bankqrwidget.ui.onboarding.FirstLaunchOnboardingOverlay
 import com.toanbb.bankqrwidget.ui.scanner.QrScannerActivity
 import com.toanbb.bankqrwidget.ui.viewer.QrBitmapHelper
 import com.toanbb.bankqrwidget.ui.viewer.QrViewerActivity
@@ -113,6 +120,7 @@ fun SettingsScreen(
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
     val isPlayUpdateReady by playUpdateReady.collectAsState()
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
     val app = context.applicationContext as? QrWidgetApp
     val logoLoader = remember(app) { app?.bankLogoLoader }
@@ -126,6 +134,12 @@ fun SettingsScreen(
     var pendingDeleteAccount by remember { mutableStateOf<BankAccount?>(null) }
     var editingWidget by remember { mutableStateOf<WidgetConfig?>(null) }
 
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
+    var replayGuideMode by remember { mutableStateOf(false) }
+
     val quickScannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -133,16 +147,16 @@ fun SettingsScreen(
             val payload = result.data?.getStringExtra(QrScannerActivity.EXTRA_SCANNED_PAYLOAD)
             if (!payload.isNullOrBlank()) {
                 val source = viewModel.buildSourceFromScannedPayload(payload)
-                val suggestedName = viewModel.suggestNameForPayload(payload)
+                val suggestedName = viewModel.suggestNameForPayload(payload, strings.suggestScannedName)
                 val matchedBank = BankCatalog.resolve(
                     bankBin = source.bankBin,
                     bankCode = source.bankCode,
                     hintText = payload
                 )
                 val notice = if (matchedBank != null) {
-                    "Đã quét QR ${matchedBank.shortName} ${source.accountNumber ?: ""}".trim()
+                    strings.detectedBankNotice(matchedBank.shortName, source.accountNumber ?: "")
                 } else {
-                    "Đã quét mã QR trực tiếp"
+                    strings.scannedDirectNotice
                 }
                 editingAccount = null
                 pendingDraft = AccountDraft(
@@ -165,16 +179,16 @@ fun SettingsScreen(
 
             if (!decodedText.isNullOrBlank()) {
                 val source = viewModel.buildSourceFromScannedPayload(decodedText)
-                val suggestedName = viewModel.suggestNameForPayload(decodedText)
+                val suggestedName = viewModel.suggestNameForPayload(decodedText, strings.suggestScannedName)
                 val matchedBank = BankCatalog.resolve(
                     bankBin = source.bankBin,
                     bankCode = source.bankCode,
                     hintText = decodedText
                 )
                 val notice = if (matchedBank != null) {
-                    "Đã trích QR từ ảnh: ${matchedBank.shortName} ${source.accountNumber ?: ""}".trim()
+                    strings.detectedBankNotice(matchedBank.shortName, source.accountNumber ?: "")
                 } else {
-                    "Đã trích xuất mã QR từ ảnh"
+                    strings.extractedImageNotice
                 }
                 editingAccount = null
                 pendingDraft = AccountDraft(
@@ -191,11 +205,11 @@ fun SettingsScreen(
                     pendingDraft = AccountDraft(
                         displayName = "",
                         source = QrSource.SavedImage(importedPath),
-                        notice = "Đã nhập ảnh QR vào bộ nhớ ứng dụng"
+                        notice = strings.savedImageNotice
                     )
                     showAccountDialog = true
                 } else {
-                    scope.launch { snackbarHostState.showSnackbar("Không thể đọc ảnh đã chọn") }
+                    scope.launch { snackbarHostState.showSnackbar(strings.imageReadError) }
                 }
             }
         }
@@ -214,11 +228,6 @@ fun SettingsScreen(
         }
     }
 
-    var isCheckingUpdate by remember { mutableStateOf(false) }
-    var isDownloadingUpdate by remember { mutableStateOf(false) }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
-    var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
-
     fun runGitHubCheck(showUpToDateToast: Boolean) {
         if (isCheckingUpdate) return
         isCheckingUpdate = true
@@ -234,7 +243,7 @@ fun SettingsScreen(
                 }
                 is UpdateCheckResult.UpToDate -> {
                     if (showUpToDateToast) {
-                        snackbarHostState.showSnackbar("Bạn đang dùng bản mới nhất (v$currentVersionName)")
+                        snackbarHostState.showSnackbar(strings.upToDateMsg(currentVersionName))
                     }
                 }
                 is UpdateCheckResult.Error -> {
@@ -259,8 +268,8 @@ fun SettingsScreen(
     LaunchedEffect(isPlayUpdateReady) {
         if (isPlayUpdateReady) {
             val result = snackbarHostState.showSnackbar(
-                message = "Bản cập nhật từ Google Play đã sẵn sàng",
-                actionLabel = "Cài đặt",
+                message = strings.playUpdateReadyMsg,
+                actionLabel = strings.installAction,
                 duration = SnackbarDuration.Indefinite
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -277,7 +286,7 @@ fun SettingsScreen(
             onSave = { updated ->
                 viewModel.saveWidgetConfig(updated)
                 editingWidget = null
-                scope.launch { snackbarHostState.showSnackbar("Đã cập nhật widget ${updated.name}") }
+                scope.launch { snackbarHostState.showSnackbar(strings.widgetUpdatedMsg(updated.name)) }
             }
         )
         return
@@ -301,9 +310,9 @@ fun SettingsScreen(
                         )
                         Text(
                             when (selectedTab) {
-                                0 -> "Tài khoản QR"
-                                1 -> "Widget đã đặt"
-                                else -> "Cài đặt chung"
+                                0 -> strings.titleAccounts
+                                1 -> strings.titleWidgets
+                                else -> strings.titleSettings
                             },
                             style = MaterialTheme.typography.titleLarge
                         )
@@ -318,19 +327,19 @@ fun SettingsScreen(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     icon = { Icon(Icons.Default.QrCode2, contentDescription = null) },
-                    label = { Text("Tài khoản") }
+                    label = { Text(strings.tabAccounts) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     icon = { Icon(Icons.Default.Widgets, contentDescription = null) },
-                    label = { Text("Widget") }
+                    label = { Text(strings.tabWidgets) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("Cài đặt") }
+                    label = { Text(strings.tabSettings) }
                 )
             }
         }
@@ -346,6 +355,9 @@ fun SettingsScreen(
                 0 -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         AccountQuickActionsBar(
+                            scanLabel = strings.actionScanQr,
+                            importLabel = strings.actionImportImage,
+                            manualLabel = strings.actionManual,
                             onScanQr = {
                                 quickScannerLauncher.launch(Intent(context, QrScannerActivity::class.java))
                             },
@@ -364,8 +376,8 @@ fun SettingsScreen(
                         if (snapshot.accounts.isEmpty()) {
                             EmptyStateView(
                                 icon = Icons.Default.QrCode2,
-                                title = "Chưa có tài khoản QR nào",
-                                description = "Chọn Quét QR, Nhập ảnh có QR hoặc Nhập tay ở trên để tạo tài khoản."
+                                title = strings.emptyAccountsTitle,
+                                description = strings.emptyAccountsDesc
                             )
                         } else {
                             LazyColumn(
@@ -380,14 +392,18 @@ fun SettingsScreen(
                                             val bank = BankCatalog.findByBin(src.bankBin)?.shortName ?: src.bankBin
                                             "$bank · ${src.accountNumber}"
                                         }
-                                        is QrSource.SavedImage -> "Ảnh QR đã lưu"
+                                        is QrSource.SavedImage -> strings.savedImageSubtitle
                                         is QrSource.RawPayload -> {
                                             val bank = BankCatalog.resolve(
                                                 bankBin = src.bankBin,
                                                 bankCode = src.bankCode,
                                                 hintText = "${account.displayName} ${src.payload}"
                                             )?.shortName
-                                            if (bank != null) "QR quét · $bank ${src.accountNumber ?: ""}".trim() else "Mã QR đã quét"
+                                            if (bank != null) {
+                                                "${strings.scannedQrPrefix} · $bank ${src.accountNumber ?: ""}".trim()
+                                            } else {
+                                                strings.scannedQrSubtitle
+                                            }
                                         }
                                     }
                                     Card(
@@ -458,12 +474,15 @@ fun SettingsScreen(
                                                 pendingDraft = null
                                                 showAccountDialog = true
                                             }) {
-                                                Icon(Icons.Default.Edit, contentDescription = "Sửa ${account.displayName}")
+                                                Icon(
+                                                    Icons.Default.Edit,
+                                                    contentDescription = strings.editDesc(account.displayName)
+                                                )
                                             }
                                             IconButton(onClick = { pendingDeleteAccount = account }) {
                                                 Icon(
                                                     Icons.Default.Delete,
-                                                    contentDescription = "Xóa ${account.displayName}",
+                                                    contentDescription = strings.deleteDesc(account.displayName),
                                                     tint = MaterialTheme.colorScheme.error
                                                 )
                                             }
@@ -479,8 +498,8 @@ fun SettingsScreen(
                     if (snapshot.widgets.isEmpty()) {
                         EmptyStateView(
                             icon = Icons.Default.Widgets,
-                            title = "Chưa có widget nào trên màn hình chính",
-                            description = "Nhấn giữ màn hình chính → Widget → Bank QR Widget để thêm cỡ 1×1, 1×2, 1×4 hoặc 2×2."
+                            title = strings.emptyWidgetsTitle,
+                            description = strings.emptyWidgetsDesc
                         )
                     } else {
                         LazyColumn(
@@ -529,7 +548,7 @@ fun SettingsScreen(
                                                 style = MaterialTheme.typography.titleMedium
                                             )
                                             Text(
-                                                text = "Cỡ ${widget.size.label} · ID #${widget.widgetId}",
+                                                text = strings.widgetSizeAndId(widget.size.label, widget.widgetId),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -537,7 +556,7 @@ fun SettingsScreen(
                                         IconButton(onClick = { editingWidget = widget }) {
                                             Icon(
                                                 Icons.Default.Edit,
-                                                contentDescription = "Tùy chỉnh ${widget.name}"
+                                                contentDescription = strings.customizeDesc(widget.name)
                                             )
                                         }
                                     }
@@ -552,12 +571,100 @@ fun SettingsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Theme Mode Card
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(strings.appearanceTitle, style = MaterialTheme.typography.titleMedium)
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = settings.themeMode == AppThemeMode.SYSTEM,
+                                        onClick = { viewModel.updateSettings(settings.copy(themeMode = AppThemeMode.SYSTEM)) },
+                                        label = { Text(strings.themeSystem) }
+                                    )
+                                    FilterChip(
+                                        selected = settings.themeMode == AppThemeMode.LIGHT,
+                                        onClick = { viewModel.updateSettings(settings.copy(themeMode = AppThemeMode.LIGHT)) },
+                                        label = { Text(strings.themeLight) }
+                                    )
+                                    FilterChip(
+                                        selected = settings.themeMode == AppThemeMode.DARK,
+                                        onClick = { viewModel.updateSettings(settings.copy(themeMode = AppThemeMode.DARK)) },
+                                        label = { Text(strings.themeDark) }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Language Card
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(strings.languageTitle, style = MaterialTheme.typography.titleMedium)
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = settings.language == AppLanguage.SYSTEM,
+                                        onClick = {
+                                            viewModel.updateSettings(
+                                                settings.copy(language = AppLanguage.SYSTEM),
+                                                refreshWidgets = true
+                                            )
+                                        },
+                                        label = { Text(strings.langSystem) }
+                                    )
+                                    FilterChip(
+                                        selected = settings.language == AppLanguage.VI,
+                                        onClick = {
+                                            viewModel.updateSettings(
+                                                settings.copy(language = AppLanguage.VI),
+                                                refreshWidgets = true
+                                            )
+                                        },
+                                        label = { Text(strings.langVietnamese) }
+                                    )
+                                    FilterChip(
+                                        selected = settings.language == AppLanguage.EN,
+                                        onClick = {
+                                            viewModel.updateSettings(
+                                                settings.copy(language = AppLanguage.EN),
+                                                refreshWidgets = true
+                                            )
+                                        },
+                                        label = { Text(strings.langEnglish) }
+                                    )
+                                }
+                            }
+                        }
+
                         SettingSwitchCard(
-                            title = "Tự động tăng sáng tối đa",
-                            description = "Giúp máy quét QR đọc nhanh hơn khi mở popup",
+                            title = strings.autoMaxBrightnessTitle,
+                            description = strings.autoMaxBrightnessDesc,
                             checked = settings.autoMaxBrightness,
                             onCheckedChange = {
                                 viewModel.updateSettings(settings.copy(autoMaxBrightness = it))
@@ -565,8 +672,8 @@ fun SettingsScreen(
                         )
 
                         SettingSwitchCard(
-                            title = "Giữ màn hình luôn sáng",
-                            description = "Không tắt màn hình khi đang hiển thị mã QR",
+                            title = strings.keepScreenOnTitle,
+                            description = strings.keepScreenOnDesc,
                             checked = settings.keepScreenOn,
                             onCheckedChange = {
                                 viewModel.updateSettings(settings.copy(keepScreenOn = it))
@@ -574,11 +681,11 @@ fun SettingsScreen(
                         )
 
                         SettingSwitchCard(
-                            title = "Tự động kiểm tra cập nhật",
+                            title = strings.autoUpdateTitle,
                             description = if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
-                                "Kiểm tra Google Play & GitHub Release khi mở app"
+                                strings.autoUpdateDescAll
                             } else {
-                                "Kiểm tra bản cập nhật mới từ Google Play khi mở app"
+                                strings.autoUpdateDescPlay
                             },
                             checked = settings.autoCheckUpdates,
                             onCheckedChange = {
@@ -597,9 +704,9 @@ fun SettingsScreen(
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Cập nhật ứng dụng", style = MaterialTheme.typography.titleMedium)
+                                Text(strings.appUpdateCardTitle, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = "Phiên bản hiện tại: v$currentVersionName",
+                                    text = strings.currentVersionLabel(currentVersionName),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -609,12 +716,12 @@ fun SettingsScreen(
                                         onValueChange = { repo ->
                                             viewModel.updateSettings(settings.copy(githubRepo = repo))
                                         },
-                                        label = { Text("GitHub Repo (owner/repo)") },
+                                        label = { Text(strings.githubRepoLabel) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     Text(
-                                        text = "Định dạng file APK release: bankqrwidget-vX.Y.Z.apk",
+                                        text = strings.apkFormatHint,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -626,7 +733,7 @@ fun SettingsScreen(
                                                 runGitHubCheck(showUpToDateToast = true)
                                             } else {
                                                 scope.launch {
-                                                    snackbarHostState.showSnackbar("Bạn đang dùng bản mới nhất (v$currentVersionName)")
+                                                    snackbarHostState.showSnackbar(strings.upToDateMsg(currentVersionName))
                                                 }
                                             }
                                         }
@@ -635,15 +742,45 @@ fun SettingsScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        if (isCheckingUpdate) "Đang kiểm tra..." else "Kiểm tra cập nhật ngay"
+                                        if (isCheckingUpdate) strings.checkingUpdate else strings.checkUpdateNow
                                     )
                                 }
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                selectedTab = 0
+                                replayGuideMode = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(strings.replayGuideBtn)
                         }
                     }
                 }
             }
         }
+    }
+
+    if (!snapshot.settings.hasCompletedOnboarding || replayGuideMode) {
+        FirstLaunchOnboardingOverlay(
+            selectedLanguage = snapshot.settings.language,
+            startAtGuide = replayGuideMode,
+            onSelectLanguage = { lang ->
+                viewModel.updateSettings(
+                    snapshot.settings.copy(language = lang),
+                    refreshWidgets = true
+                )
+            },
+            onSwitchTab = { tabIndex -> selectedTab = tabIndex },
+            onFinish = {
+                replayGuideMode = false
+                if (!snapshot.settings.hasCompletedOnboarding) {
+                    viewModel.updateSettings(snapshot.settings.copy(hasCompletedOnboarding = true))
+                }
+            }
+        )
     }
 
     if (showAccountDialog) {
@@ -658,7 +795,7 @@ fun SettingsScreen(
             onSaved = {
                 showAccountDialog = false
                 pendingDraft = null
-                scope.launch { snackbarHostState.showSnackbar("Đã lưu tài khoản QR") }
+                scope.launch { snackbarHostState.showSnackbar(strings.accountSavedMsg) }
             }
         )
     }
@@ -666,24 +803,24 @@ fun SettingsScreen(
     pendingDeleteAccount?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDeleteAccount = null },
-            title = { Text("Xóa tài khoản QR?") },
+            title = { Text(strings.deleteAccountTitle) },
             text = {
-                Text("Tài khoản \"${target.displayName}\" sẽ bị xóa khỏi danh sách và gỡ khỏi các widget đang dùng nó.")
+                Text(strings.deleteAccountBody(target.displayName))
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.deleteAccount(target.id)
                         pendingDeleteAccount = null
-                        scope.launch { snackbarHostState.showSnackbar("Đã xóa ${target.displayName}") }
+                        scope.launch { snackbarHostState.showSnackbar(strings.accountDeletedMsg(target.displayName)) }
                     }
                 ) {
-                    Text("Xóa", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(strings.deleteAction, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteAccount = null }) {
-                    Text("Hủy")
+                    Text(strings.cancelAction)
                 }
             }
         )
@@ -692,11 +829,11 @@ fun SettingsScreen(
     if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) availableUpdate?.let { update ->
         AlertDialog(
             onDismissRequest = { if (!isDownloadingUpdate) availableUpdate = null },
-            title = { Text("Có bản cập nhật mới ${update.version}") },
+            title = { Text(strings.newUpdateTitle(update.version.toString())) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Tệp: ${update.apkFileName}",
+                        text = strings.updateFileLabel(update.apkFileName),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -712,7 +849,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = "Đang tải: ${(downloadProgress * 100).toInt()}%",
+                            text = strings.downloadingProgress((downloadProgress * 100).toInt()),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -736,17 +873,15 @@ fun SettingsScreen(
                                 availableUpdate = null
                                 val launched = onInstallApk(file)
                                 if (!launched) {
-                                    snackbarHostState.showSnackbar(
-                                        "Vui lòng cấp quyền cài ứng dụng không rõ nguồn gốc rồi bấm lại"
-                                    )
+                                    snackbarHostState.showSnackbar(strings.installPermissionHint)
                                 }
                             }.onFailure { err ->
-                                snackbarHostState.showSnackbar("Tải APK thất bại: ${err.message ?: "lỗi mạng"}")
+                                snackbarHostState.showSnackbar(strings.downloadFailedMsg(err.message ?: "network"))
                             }
                         }
                     }
                 ) {
-                    Text("Tải & cài đặt")
+                    Text(strings.downloadAndInstall)
                 }
             },
             dismissButton = {
@@ -754,7 +889,7 @@ fun SettingsScreen(
                     enabled = !isDownloadingUpdate,
                     onClick = { availableUpdate = null }
                 ) {
-                    Text("Để sau")
+                    Text(strings.laterAction)
                 }
             }
         )
@@ -763,6 +898,9 @@ fun SettingsScreen(
 
 @Composable
 private fun AccountQuickActionsBar(
+    scanLabel: String,
+    importLabel: String,
+    manualLabel: String,
     onScanQr: () -> Unit,
     onImportImage: () -> Unit,
     onAddManual: () -> Unit
@@ -779,7 +917,7 @@ private fun AccountQuickActionsBar(
         ) {
             Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Quét QR", maxLines = 1)
+            Text(scanLabel, maxLines = 1)
         }
         FilledTonalButton(
             onClick = onImportImage,
@@ -787,7 +925,7 @@ private fun AccountQuickActionsBar(
         ) {
             Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Nhập ảnh", maxLines = 1)
+            Text(importLabel, maxLines = 1)
         }
         Button(
             onClick = onAddManual,
@@ -795,7 +933,7 @@ private fun AccountQuickActionsBar(
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Nhập tay", maxLines = 1)
+            Text(manualLabel, maxLines = 1)
         }
     }
 }

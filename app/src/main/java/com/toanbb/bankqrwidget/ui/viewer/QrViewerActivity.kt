@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.data.BankCatalog
+import com.toanbb.bankqrwidget.ui.i18n.AppStringsResolver
+import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.settings.MainActivity
 import com.toanbb.bankqrwidget.ui.theme.BankQrTokens
 import com.toanbb.bankqrwidget.ui.theme.BankQrWidgetTheme
@@ -61,6 +63,8 @@ class QrViewerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val app = application as QrWidgetApp
+        val settings = app.repository.getSettings()
+        val strings = AppStringsResolver.resolve(settings.language)
         val viewModel = QrViewerViewModel(app.repository)
         val accountId = intent.getStringExtra(EXTRA_ACCOUNT_ID)
         val overrideLabel = intent.getStringExtra(EXTRA_OVERRIDE_LABEL)
@@ -76,7 +80,11 @@ class QrViewerActivity : ComponentActivity() {
         }
 
         setContent {
-            BankQrWidgetTheme {
+            BankQrWidgetTheme(
+                themeMode = settings.themeMode,
+                language = settings.language,
+                syncSystemBars = false
+            ) {
                 QrViewerPopup(
                     state = state,
                     imageLoader = { path -> app.imageStore.loadBitmap(path) },
@@ -84,7 +92,9 @@ class QrViewerActivity : ComponentActivity() {
                         val bank = BankCatalog.banks.firstOrNull { it.logoAssetPath == assetPath }
                         app.bankLogoLoader.loadLogo(bank)
                     },
-                    onCopyAccount = { number -> copyToClipboard(number) },
+                    onCopyAccount = { number ->
+                        copyToClipboard(number, strings.copiedToast(number), strings.accountNumberLabel)
+                    },
                     onEditAccount = { id ->
                         val editIntent = Intent(this, MainActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -99,10 +109,10 @@ class QrViewerActivity : ComponentActivity() {
         }
     }
 
-    private fun copyToClipboard(accountNumber: String) {
+    private fun copyToClipboard(accountNumber: String, toastMessage: String, label: String) {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Số tài khoản", accountNumber))
-        Toast.makeText(this, "Đã sao chép STK: $accountNumber", Toast.LENGTH_SHORT).show()
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, accountNumber))
+        Toast.makeText(this, toastMessage, Toast.LENGTH_SHORT).show()
     }
 
     companion object {
@@ -120,10 +130,12 @@ private fun QrViewerPopup(
     onEditAccount: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(Color.Black.copy(alpha = 0.58f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -141,7 +153,7 @@ private fun QrViewerPopup(
                     onClick = {}
                 ),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = BankQrTokens.QrPaperBackground),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
         ) {
             Column(
@@ -175,16 +187,21 @@ private fun QrViewerPopup(
                         }
                         Column {
                             Text(
-                                text = state.title.ifBlank { "Mã QR" },
+                                text = state.title.ifBlank { "QR" },
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = BankQrTokens.QrPaperTextPrimary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             if (state.bankName.isNotBlank()) {
+                                val displayBank = when (state.bankName) {
+                                    "Ảnh QR đã lưu" -> strings.savedImageSubtitle
+                                    "Mã QR đã quét" -> strings.scannedQrSubtitle
+                                    else -> state.bankName
+                                }
                                 Text(
-                                    text = state.bankName,
+                                    text = displayBank,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = BankQrTokens.QrPaperTextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -192,8 +209,8 @@ private fun QrViewerPopup(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Đóng",
-                            tint = BankQrTokens.QrPaperTextSecondary
+                            contentDescription = strings.closeAction,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -203,9 +220,9 @@ private fun QrViewerPopup(
                 val content = state.content
                 if (!state.found || content == null) {
                     Text(
-                        text = state.errorMessage ?: "Không thể hiển thị mã QR",
+                        text = state.errorMessage ?: strings.qrCannotDisplay,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = BankQrTokens.QrPaperError,
+                        color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 32.dp)
                     )
@@ -218,20 +235,27 @@ private fun QrViewerPopup(
                     }
 
                     if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "Mã QR của ${state.title.ifBlank { "tài khoản" }}",
+                        // QR quiet zone always sits on pure white paper for reliable scanner recognition in dark mode
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(BankQrTokens.QrPaperBackground),
-                            contentScale = ContentScale.Fit
-                        )
+                                .background(BankQrTokens.QrPaperBackground)
+                                .padding(10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = strings.qrContentDesc(state.title.ifBlank { "QR" }),
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
                     } else {
                         Text(
-                            text = "Không đọc được file ảnh QR đã lưu",
-                            color = BankQrTokens.QrPaperError,
+                            text = strings.qrImageLoadError,
+                            color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(vertical = 32.dp)
                         )
                     }
@@ -242,7 +266,7 @@ private fun QrViewerPopup(
                             text = state.accountHolder.uppercase(),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = BankQrTokens.QrPaperTextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
@@ -251,7 +275,7 @@ private fun QrViewerPopup(
                         Text(
                             text = state.accountNumber,
                             style = MaterialTheme.typography.titleMedium,
-                            color = BankQrTokens.QrPaperAccent,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -269,7 +293,7 @@ private fun QrViewerPopup(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.size(6.dp))
-                                Text("Sao chép STK", maxLines = 1)
+                                Text(strings.copyAccountBtn, maxLines = 1)
                             }
                             if (state.isEditableManual && state.accountId != null) {
                                 OutlinedButton(
@@ -281,7 +305,7 @@ private fun QrViewerPopup(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.size(6.dp))
-                                    Text("Sửa", maxLines = 1)
+                                    Text(strings.editBtn, maxLines = 1)
                                 }
                             }
                         }
@@ -293,7 +317,7 @@ private fun QrViewerPopup(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Đóng")
+                    Text(strings.closeAction)
                 }
             }
         }

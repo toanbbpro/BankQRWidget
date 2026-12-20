@@ -37,6 +37,10 @@ object WidgetConfigResolver {
     fun resolveSlots(
         config: WidgetConfig,
         accounts: List<BankAccount>,
+        unassignedLabel: String = "Chưa gán",
+        unassignedSubtitle: String = "Chạm để cài đặt",
+        savedImageSubtitle: String = "Ảnh QR",
+        scannedQrSubtitle: String = "Mã QR",
         bankShortNameLookup: (String) -> String?
     ): List<ResolvedSlot> {
         val accountMap = accounts.associateBy { it.id }
@@ -48,16 +52,16 @@ object WidgetConfigResolver {
                 ResolvedSlot(
                     slotIndex = slot.slotIndex,
                     account = null,
-                    label = "Chưa gán",
-                    subtitle = "Chạm để cài đặt",
+                    label = unassignedLabel,
+                    subtitle = unassignedSubtitle,
                     isAssigned = false
                 )
             } else {
                 val effectiveLabel = slot.customLabel?.takeIf { it.isNotBlank() } ?: account.displayName
                 val subtitle = when (val source = account.source) {
                     is QrSource.BankAccount -> bankShortNameLookup(source.bankBin) ?: "VietQR"
-                    is QrSource.SavedImage -> "Ảnh QR"
-                    is QrSource.RawPayload -> source.bankBin?.let(bankShortNameLookup) ?: "Mã QR"
+                    is QrSource.SavedImage -> savedImageSubtitle
+                    is QrSource.RawPayload -> source.bankBin?.let(bankShortNameLookup) ?: scannedQrSubtitle
                 }
                 ResolvedSlot(
                     slotIndex = slot.slotIndex,

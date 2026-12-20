@@ -67,6 +67,7 @@ import com.toanbb.bankqrwidget.domain.model.BankAccount
 import com.toanbb.bankqrwidget.domain.model.WidgetConfig
 import com.toanbb.bankqrwidget.domain.model.WidgetOrientation
 import com.toanbb.bankqrwidget.domain.model.WidgetSize
+import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.theme.NamedColorPresets
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,10 +75,11 @@ import com.toanbb.bankqrwidget.ui.theme.NamedColorPresets
 fun WidgetEditorScreen(
     initialConfig: WidgetConfig,
     accounts: List<BankAccount>,
-    title: String = "Tùy chỉnh widget ${initialConfig.size.label}",
+    title: String? = null,
     onBack: () -> Unit,
     onSave: (WidgetConfig) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var config by remember(initialConfig.widgetId) {
         mutableStateOf(WidgetConfigResolver.sanitize(initialConfig))
     }
@@ -85,10 +87,10 @@ fun WidgetEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { Text(title ?: strings.customizeWidgetTitle(initialConfig.size.label)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.backAction)
                     }
                 }
             )
@@ -106,7 +108,7 @@ fun WidgetEditorScreen(
             OutlinedTextField(
                 value = config.name,
                 onValueChange = { config = config.copy(name = it) },
-                label = { Text("Tên widget") },
+                label = { Text(strings.widgetNameLabel) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -116,7 +118,7 @@ fun WidgetEditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Hiển thị tiêu đề widget")
+                Text(strings.showWidgetHeader)
                 Switch(
                     checked = config.showHeader,
                     onCheckedChange = { config = config.copy(showHeader = it) }
@@ -128,39 +130,39 @@ fun WidgetEditorScreen(
                     FilterChip(
                         selected = config.orientation == WidgetOrientation.HORIZONTAL,
                         onClick = { config = config.copy(orientation = WidgetOrientation.HORIZONTAL) },
-                        label = { Text("Xếp ngang") }
+                        label = { Text(strings.orientationHorizontal) }
                     )
                     FilterChip(
                         selected = config.orientation == WidgetOrientation.VERTICAL,
                         onClick = { config = config.copy(orientation = WidgetOrientation.VERTICAL) },
-                        label = { Text("Xếp dọc") }
+                        label = { Text(strings.orientationVertical) }
                     )
                 }
             }
 
             ColorPickerRow(
-                label = "Màu nền widget",
+                label = strings.colorBgLabel,
                 selectedColor = config.backgroundColor,
                 onSelect = { config = config.copy(backgroundColor = it) }
             )
             ColorPickerRow(
-                label = "Màu ô tài khoản",
+                label = strings.colorSlotLabel,
                 selectedColor = config.slotColor,
                 onSelect = { config = config.copy(slotColor = it) }
             )
             ColorPickerRow(
-                label = "Màu chữ",
+                label = strings.colorTextLabel,
                 selectedColor = config.textColor,
                 onSelect = { config = config.copy(textColor = it) }
             )
             ColorPickerRow(
-                label = "Màu nhấn",
+                label = strings.colorAccentLabel,
                 selectedColor = config.accentColor,
                 onSelect = { config = config.copy(accentColor = it) }
             )
 
             Column {
-                Text("Độ đậm nền: ${(config.backgroundAlpha * 100).toInt()}%")
+                Text(strings.bgOpacityLabel((config.backgroundAlpha * 100).toInt()))
                 Slider(
                     value = config.backgroundAlpha,
                     onValueChange = { config = config.copy(backgroundAlpha = it) },
@@ -169,7 +171,7 @@ fun WidgetEditorScreen(
             }
 
             Column {
-                Text("Bo góc: ${config.cornerRadiusDp} dp")
+                Text(strings.cornerRadiusLabel(config.cornerRadiusDp))
                 Slider(
                     value = config.cornerRadiusDp.toFloat(),
                     onValueChange = { config = config.copy(cornerRadiusDp = it.toInt()) },
@@ -182,7 +184,7 @@ fun WidgetEditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Hiện tên ngân hàng dưới tên TK")
+                Text(strings.showBankNameLabel)
                 Switch(
                     checked = config.showBankName,
                     onCheckedChange = { config = config.copy(showBankName = it) }
@@ -194,7 +196,7 @@ fun WidgetEditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Hiện icon QR nhỏ trên từng ô")
+                Text(strings.showQrBadgeLabel)
                 Switch(
                     checked = config.showQrBadge,
                     onCheckedChange = { config = config.copy(showQrBadge = it) }
@@ -202,7 +204,7 @@ fun WidgetEditorScreen(
             }
 
             Text(
-                text = "Tài khoản trong widget (${config.size.slotCount} ô)",
+                text = strings.widgetAccountsHeader(config.size.slotCount),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -216,7 +218,7 @@ fun WidgetEditorScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Ô ${idx + 1}", fontWeight = FontWeight.SemiBold)
+                        Text(strings.slotNumberLabel(idx + 1), fontWeight = FontWeight.SemiBold)
                         var expanded by remember { mutableStateOf(false) }
                         val selectedAccount = accounts.firstOrNull { it.id == slot.accountId }
 
@@ -226,7 +228,7 @@ fun WidgetEditorScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = selectedAccount?.displayName ?: "Chọn tài khoản...",
+                                    text = selectedAccount?.displayName ?: strings.selectAccountPlaceholder,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -236,7 +238,7 @@ fun WidgetEditorScreen(
                                 onDismissRequest = { expanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Để trống (chưa gán)") },
+                                    text = { Text(strings.leaveSlotEmpty) },
                                     onClick = {
                                         val updated = config.slots.map {
                                             if (it.slotIndex == slot.slotIndex) it.copy(accountId = null, customLabel = null) else it
@@ -269,7 +271,7 @@ fun WidgetEditorScreen(
                                     }
                                     config = config.copy(slots = updated)
                                 },
-                                label = { Text("Tên hiển thị riêng (tùy chọn)") },
+                                label = { Text(strings.customSlotLabel) },
                                 placeholder = { Text(selectedAccount.displayName) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -283,7 +285,7 @@ fun WidgetEditorScreen(
                 onClick = { onSave(WidgetConfigResolver.sanitize(config)) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Áp dụng & cập nhật widget")
+                Text(strings.applyWidgetAction)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -297,6 +299,7 @@ private fun ColorPickerRow(
     selectedColor: Long,
     onSelect: (Long) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Row(
@@ -305,13 +308,14 @@ private fun ColorPickerRow(
         ) {
             NamedColorPresets.forEach { preset ->
                 val isSelected = selectedColor == preset.hex
+                val colorName = preset.localizedName(strings.isVietnamese)
                 Box(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
                         .clickable { onSelect(preset.hex) }
                         .semantics {
-                            contentDescription = "$label: ${preset.name}"
+                            contentDescription = "$label: $colorName"
                             role = Role.RadioButton
                             selected = isSelected
                         },
@@ -343,9 +347,14 @@ private fun WidgetLivePreview(
     config: WidgetConfig,
     accounts: List<BankAccount>
 ) {
+    val strings = LocalAppStrings.current
     val resolved = WidgetConfigResolver.resolveSlots(
         config = config,
         accounts = accounts,
+        unassignedLabel = strings.unassignedLabel,
+        unassignedSubtitle = strings.unassignedSubtitle,
+        savedImageSubtitle = strings.modeSavedImage,
+        scannedQrSubtitle = strings.scannedQrSubtitle,
         bankShortNameLookup = { bin -> BankCatalog.findByBin(bin)?.shortName }
     )
     val bgColor = Color(WidgetConfigResolver.applyAlpha(config.backgroundColor, config.backgroundAlpha))

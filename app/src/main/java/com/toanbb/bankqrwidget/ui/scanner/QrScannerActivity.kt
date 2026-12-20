@@ -54,6 +54,8 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import com.toanbb.bankqrwidget.QrWidgetApp
+import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.theme.BankQrTokens
 import com.toanbb.bankqrwidget.ui.theme.BankQrWidgetTheme
 import java.util.concurrent.Executors
@@ -63,8 +65,14 @@ class QrScannerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val settings = (application as? QrWidgetApp)?.repository?.getSettings()
+
         setContent {
-            BankQrWidgetTheme {
+            BankQrWidgetTheme(
+                themeMode = settings?.themeMode ?: com.toanbb.bankqrwidget.domain.model.AppThemeMode.SYSTEM,
+                language = settings?.language ?: com.toanbb.bankqrwidget.domain.model.AppLanguage.SYSTEM,
+                syncSystemBars = false
+            ) {
                 QrScannerScreen(
                     onQrScanned = { payload ->
                         val resultIntent = Intent().apply {
@@ -93,6 +101,7 @@ private fun QrScannerScreen(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -128,7 +137,7 @@ private fun QrScannerScreen(
             )
 
             Text(
-                text = "Đưa mã QR vào khung hình để tự động lưu",
+                text = strings.scannerHint,
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
@@ -148,7 +157,7 @@ private fun QrScannerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Cần quyền Camera để quét mã QR",
+                    text = strings.cameraPermissionNeeded,
                     color = Color.White,
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center
@@ -157,7 +166,7 @@ private fun QrScannerScreen(
                     onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                     modifier = Modifier.padding(top = 16.dp)
                 ) {
-                    Text("Cấp quyền Camera")
+                    Text(strings.grantCameraPermission)
                 }
             }
         }
@@ -173,7 +182,7 @@ private fun QrScannerScreen(
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Đóng",
+                contentDescription = strings.closeAction,
                 tint = Color.White
             )
         }

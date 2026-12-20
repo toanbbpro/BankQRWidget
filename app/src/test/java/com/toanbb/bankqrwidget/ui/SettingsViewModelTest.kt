@@ -45,8 +45,21 @@ class SettingsViewModelTest {
         assertEquals(1, refreshCount)
         assertEquals("Top", vm.snapshot.value.widgets.first().name)
 
-        vm.updateSettings(AppSettings(autoMaxBrightness = false, keepScreenOn = true))
+        vm.updateSettings(
+            AppSettings(
+                autoMaxBrightness = false,
+                keepScreenOn = true,
+                themeMode = com.toanbb.bankqrwidget.domain.model.AppThemeMode.DARK,
+                language = com.toanbb.bankqrwidget.domain.model.AppLanguage.EN,
+                hasCompletedOnboarding = true
+            ),
+            refreshWidgets = true
+        )
+        assertEquals(2, refreshCount)
         assertEquals(false, vm.snapshot.value.settings.autoMaxBrightness)
+        assertEquals(com.toanbb.bankqrwidget.domain.model.AppThemeMode.DARK, vm.snapshot.value.settings.themeMode)
+        assertEquals(com.toanbb.bankqrwidget.domain.model.AppLanguage.EN, vm.snapshot.value.settings.language)
+        assertTrue(vm.snapshot.value.settings.hasCompletedOnboarding)
     }
 
     @Test

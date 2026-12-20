@@ -16,11 +16,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,16 +66,17 @@ import com.toanbb.bankqrwidget.domain.model.BankAccount
 import com.toanbb.bankqrwidget.domain.model.QrSource
 import com.toanbb.bankqrwidget.domain.qr.VietQrEncoder
 import com.toanbb.bankqrwidget.domain.qr.VietQrParser
+import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.scanner.QrScannerActivity
 import com.toanbb.bankqrwidget.ui.theme.BankQrTokens
 import com.toanbb.bankqrwidget.ui.theme.NamedColorPresets
 import com.toanbb.bankqrwidget.ui.viewer.QrBitmapHelper
 import java.util.UUID
 
-private enum class AccountMode(val label: String) {
-    BANK_INFO("STK + Ngân hàng"),
-    SAVED_IMAGE("Ảnh QR"),
-    RAW_QR("Mã đã quét")
+private enum class AccountMode {
+    BANK_INFO,
+    SAVED_IMAGE,
+    RAW_QR
 }
 
 data class AccountDraft(
@@ -95,6 +95,7 @@ fun AccountEditorDialog(
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as QrWidgetApp
+    val strings = LocalAppStrings.current
     val tempId = remember(initial?.id) { initial?.id ?: UUID.randomUUID().toString() }
 
     val effectiveSource = initial?.source ?: initialDraft?.source
@@ -155,12 +156,12 @@ fun AccountEditorDialog(
                 rawAccountNumber = parsed.accountNumber
                 mode = AccountMode.RAW_QR
                 if (displayName.isBlank()) {
-                    displayName = viewModel.suggestNameForPayload(payload)
+                    displayName = viewModel.suggestNameForPayload(payload, strings.suggestScannedName)
                 }
                 scanNotice = if (matchedBank != null) {
-                    "Đã nhận diện ngân hàng: ${matchedBank.shortName} ${parsed.accountNumber ?: ""}".trim()
+                    strings.detectedBankNotice(matchedBank.shortName, parsed.accountNumber ?: "")
                 } else {
-                    "Đã lưu trực tiếp nội dung mã QR quét được"
+                    strings.scannedDirectNotice
                 }
                 errorMessage = null
             }
@@ -187,12 +188,12 @@ fun AccountEditorDialog(
                 rawAccountNumber = parsed.accountNumber
                 mode = AccountMode.RAW_QR
                 if (displayName.isBlank()) {
-                    displayName = viewModel.suggestNameForPayload(decodedText)
+                    displayName = viewModel.suggestNameForPayload(decodedText, strings.suggestScannedName)
                 }
                 scanNotice = if (matchedBank != null) {
-                    "Đã tự động đọc QR: ${matchedBank.shortName} ${parsed.accountNumber ?: ""}".trim()
+                    strings.detectedBankNotice(matchedBank.shortName, parsed.accountNumber ?: "")
                 } else {
-                    "Đã trích xuất mã QR từ ảnh (hiển thị sắc nét offline)"
+                    strings.extractedImageNotice
                 }
                 errorMessage = null
             } else {
@@ -200,10 +201,10 @@ fun AccountEditorDialog(
                 if (importedPath != null) {
                     savedImagePath = importedPath
                     mode = AccountMode.SAVED_IMAGE
-                    scanNotice = "Đã lưu ảnh QR trực tiếp vào bộ nhớ ứng dụng"
+                    scanNotice = strings.savedImageNotice
                     errorMessage = null
                 } else {
-                    errorMessage = "Không thể đọc ảnh đã chọn"
+                    errorMessage = strings.imageReadError
                 }
             }
         }
@@ -212,7 +213,7 @@ fun AccountEditorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (initial == null) "Thêm tài khoản QR" else "Chỉnh sửa tài khoản QR")
+            Text(if (initial == null) strings.addAccountTitle else strings.editAccountTitle)
         },
         text = {
             Column(
@@ -234,7 +235,7 @@ fun AccountEditorDialog(
                     ) {
                         Icon(Icons.Default.QrCodeScanner, null, Modifier.size(16.dp))
                         Spacer(Modifier.size(4.dp))
-                        Text("Quét QR", maxLines = 1)
+                        Text(strings.actionScanQr, maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = {
@@ -246,7 +247,7 @@ fun AccountEditorDialog(
                     ) {
                         Icon(Icons.Default.Image, null, Modifier.size(16.dp))
                         Spacer(Modifier.size(4.dp))
-                        Text("Nhập ảnh", maxLines = 1)
+                        Text(strings.actionImportImage, maxLines = 1)
                     }
                 }
 
@@ -265,10 +266,10 @@ fun AccountEditorDialog(
                         displayName = it
                         errorMessage = null
                     },
-                    label = { Text("Tên hiển thị trong widget") },
+                    label = { Text(strings.displayNameLabel) },
                     isError = errorMessage != null && displayName.isBlank(),
                     supportingText = if (errorMessage != null && displayName.isBlank()) {
-                        { Text("Bắt buộc nhập tên hiển thị") }
+                        { Text(strings.displayNameRequired) }
                     } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -280,10 +281,15 @@ fun AccountEditorDialog(
                 ) {
                     AccountMode.entries.forEach { item ->
                         if (item == AccountMode.RAW_QR && rawPayload.isBlank()) return@forEach
+                        val chipLabel = when (item) {
+                            AccountMode.BANK_INFO -> strings.modeBankInfo
+                            AccountMode.SAVED_IMAGE -> strings.modeSavedImage
+                            AccountMode.RAW_QR -> strings.modeRawQr
+                        }
                         FilterChip(
                             selected = mode == item,
                             onClick = { mode = item },
-                            label = { Text(item.label) }
+                            label = { Text(chipLabel) }
                         )
                     }
                 }
@@ -312,7 +318,7 @@ fun AccountEditorDialog(
                                 }
                                 Text(
                                     text = selectedBank?.let { "${it.shortName} (${it.napasBin})" }
-                                        ?: "Chọn ngân hàng ($selectedBankBin)",
+                                        ?: strings.selectBankFallback(selectedBankBin),
                                     modifier = Modifier.weight(1f)
                                 )
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -325,7 +331,7 @@ fun AccountEditorDialog(
                                 OutlinedTextField(
                                     value = bankSearch,
                                     onValueChange = { bankSearch = it },
-                                    placeholder = { Text("Tìm ngân hàng...") },
+                                    placeholder = { Text(strings.searchBankPlaceholder) },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -358,8 +364,11 @@ fun AccountEditorDialog(
 
                         OutlinedTextField(
                             value = accountNumber,
-                            onValueChange = { accountNumber = it },
-                            label = { Text("Số tài khoản") },
+                            onValueChange = {
+                                accountNumber = it
+                                errorMessage = null
+                            },
+                            label = { Text(strings.accountNumberLabel) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -367,7 +376,7 @@ fun AccountEditorDialog(
                         OutlinedTextField(
                             value = accountHolder,
                             onValueChange = { accountHolder = it },
-                            label = { Text("Tên chủ tài khoản (không bắt buộc)") },
+                            label = { Text(strings.accountHolderLabel) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -381,7 +390,7 @@ fun AccountEditorDialog(
                         if (previewBitmap != null) {
                             Image(
                                 bitmap = previewBitmap.asImageBitmap(),
-                                contentDescription = "Xem trước QR",
+                                contentDescription = null,
                                 modifier = Modifier
                                     .size(132.dp)
                                     .align(Alignment.CenterHorizontally)
@@ -399,7 +408,7 @@ fun AccountEditorDialog(
                         if (preview != null) {
                             Image(
                                 bitmap = preview.asImageBitmap(),
-                                contentDescription = "Ảnh QR đã chọn",
+                                contentDescription = strings.modeSavedImage,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .size(160.dp)
@@ -408,7 +417,7 @@ fun AccountEditorDialog(
                             )
                         } else {
                             Text(
-                                text = "Chưa có ảnh QR. Bấm \"Nhập ảnh\" ở trên để chọn.",
+                                text = strings.noImagePrompt,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -434,7 +443,7 @@ fun AccountEditorDialog(
                         if (previewBitmap != null) {
                             Image(
                                 bitmap = previewBitmap.asImageBitmap(),
-                                contentDescription = "Mã QR đã quét",
+                                contentDescription = strings.modeRawQr,
                                 modifier = Modifier
                                     .size(148.dp)
                                     .align(Alignment.CenterHorizontally)
@@ -459,11 +468,11 @@ fun AccountEditorDialog(
                             }
                             Text(
                                 text = if (matchedBank != null) {
-                                    "Ngân hàng: ${matchedBank.shortName} · STK: ${rawAccountNumber ?: "—"}"
+                                    strings.scannedBankSummary(matchedBank.shortName, rawAccountNumber ?: "—")
                                 } else if (!rawBankBin.isNullOrBlank()) {
-                                    "Ngân hàng: BIN $rawBankBin · STK: ${rawAccountNumber ?: "—"}"
+                                    strings.scannedBinSummary(rawBankBin!!, rawAccountNumber ?: "—")
                                 } else {
-                                    "Loại: Mã QR tùy chỉnh (lưu nguyên vẹn)"
+                                    strings.scannedCustomSummary
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -471,20 +480,21 @@ fun AccountEditorDialog(
                     }
                 }
 
-                Text("Màu nhấn icon QR", style = MaterialTheme.typography.labelLarge)
+                Text(strings.accentColorLabel, style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     NamedColorPresets.take(7).forEach { preset ->
                         val isSelected = accentColor == preset.hex
+                        val colorLabel = preset.localizedName(strings.isVietnamese)
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .clickable { accentColor = preset.hex }
                                 .semantics {
-                                    contentDescription = "Màu ${preset.name}"
+                                    contentDescription = colorLabel
                                     role = Role.RadioButton
                                     selected = isSelected
                                 },
@@ -535,18 +545,26 @@ fun AccountEditorDialog(
                             bankCode = rawBankCode
                         )
                     }
-                    when (val res = viewModel.saveAccount(initial?.id ?: tempId, displayName, source, accentColor)) {
+                    when (
+                        val res = viewModel.saveAccount(
+                            existingId = initial?.id ?: tempId,
+                            displayName = displayName,
+                            source = source,
+                            accentColorHex = accentColor,
+                            isVietnamese = strings.isVietnamese
+                        )
+                    ) {
                         is ValidationResult.Valid -> onSaved()
                         is ValidationResult.Invalid -> errorMessage = res.message
                     }
                 }
             ) {
-                Text("Lưu")
+                Text(strings.saveAction)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Hủy")
+                Text(strings.cancelAction)
             }
         }
     )

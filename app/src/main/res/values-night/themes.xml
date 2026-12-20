@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.BankQRWidget" parent="android:Theme.Material.NoActionBar" />
+
+    <style name="Theme.BankQRWidget.QrViewer" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.65</item>
+    </style>
+</resources>

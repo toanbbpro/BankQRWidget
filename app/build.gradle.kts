@@ -11,12 +11,13 @@ plugins {
 android {
     namespace = "com.toanbb.bankqrwidget"
     compileSdk = 36
+    ndkVersion = "27.3.13750724"
 
     defaultConfig {
         applicationId = "com.toanbb.bankqrwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 2
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 3
         versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -124,6 +125,7 @@ val jacocoExclusions = listOf(
     "**/com/toanbb/bankqrwidget/ui/settings/*Screen*.class",
     "**/com/toanbb/bankqrwidget/ui/settings/*Dialog*.class",
     "**/com/toanbb/bankqrwidget/ui/config/**",
+    "**/com/toanbb/bankqrwidget/ui/onboarding/**",
     "**/com/toanbb/bankqrwidget/ui/scanner/**",
     "**/com/toanbb/bankqrwidget/ui/viewer/*Activity*.class",
     "**/com/toanbb/bankqrwidget/widget/**",

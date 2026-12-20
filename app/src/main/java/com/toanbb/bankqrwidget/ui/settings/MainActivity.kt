@@ -48,7 +48,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val editAccountId by requestedEditAccountId.collectAsState()
-            BankQrWidgetTheme {
+            val snapshot by app.repository.snapshot.collectAsState()
+            BankQrWidgetTheme(
+                themeMode = snapshot.settings.themeMode,
+                language = snapshot.settings.language
+            ) {
                 SettingsScreen(
                     viewModel = viewModel,
                     currentVersionName = BuildConfig.VERSION_NAME,

@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.domain.model.WidgetSize
+import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.settings.WidgetEditorScreen
 import com.toanbb.bankqrwidget.ui.theme.BankQrWidgetTheme
 import com.toanbb.bankqrwidget.widget.WidgetUpdater
@@ -38,12 +39,16 @@ class WidgetConfigActivity : ComponentActivity() {
         val initialConfig = app.repository.getOrCreateWidgetConfig(widgetId, size)
 
         setContent {
-            BankQrWidgetTheme {
-                val snapshot by app.repository.snapshot.collectAsState()
+            val snapshot by app.repository.snapshot.collectAsState()
+            BankQrWidgetTheme(
+                themeMode = snapshot.settings.themeMode,
+                language = snapshot.settings.language
+            ) {
+                val strings = LocalAppStrings.current
                 WidgetEditorScreen(
                     initialConfig = initialConfig,
                     accounts = snapshot.accounts,
-                    title = "Cấu hình widget ${size.label}",
+                    title = strings.configureWidgetTitle(size.label),
                     onBack = { finish() },
                     onSave = { config ->
                         app.repository.upsertWidget(config)

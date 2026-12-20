@@ -82,11 +82,28 @@ data class WidgetConfig(
 )
 
 @Serializable
+enum class AppThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+@Serializable
+enum class AppLanguage {
+    SYSTEM,
+    VI,
+    EN
+}
+
+@Serializable
 data class AppSettings(
     val autoMaxBrightness: Boolean = true,
     val keepScreenOn: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val githubRepo: String = DEFAULT_GITHUB_REPO,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.SYSTEM,
+    val hasCompletedOnboarding: Boolean = false,
     val defaultBackgroundColor: Long = 0xFF101828L,
     val defaultTextColor: Long = 0xFFFFFFFFL,
     val defaultAccentColor: Long = 0xFF2563EBL,

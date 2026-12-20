@@ -54,4 +54,14 @@ class AccountValidatorTest {
         assertTrue(AccountValidator.validate("QR quét", QrSource.RawPayload("  ")) is ValidationResult.Invalid)
         assertTrue(AccountValidator.validate("QR quét", QrSource.RawPayload("000201...")) is ValidationResult.Valid)
     }
+
+    @Test
+    fun `english validation messages are returned when isVietnamese is false`() {
+        val emptyName = AccountValidator.validate("", QrSource.BankAccount("970436", "123"), isVietnamese = false)
+        assertTrue(emptyName is ValidationResult.Invalid)
+        assertTrue((emptyName as ValidationResult.Invalid).message.contains("display name"))
+
+        val badBin = AccountValidator.validate("VCB", QrSource.BankAccount("123", "123"), isVietnamese = false)
+        assertTrue((badBin as ValidationResult.Invalid).message.contains("6 digits"))
+    }
 }

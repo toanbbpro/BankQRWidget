@@ -20,6 +20,7 @@ import com.toanbb.bankqrwidget.domain.model.WidgetConfig
 import com.toanbb.bankqrwidget.domain.model.WidgetOrientation
 import com.toanbb.bankqrwidget.domain.model.WidgetSize
 import com.toanbb.bankqrwidget.ui.config.WidgetConfigActivity
+import com.toanbb.bankqrwidget.ui.i18n.AppStringsResolver
 import com.toanbb.bankqrwidget.ui.viewer.QrViewerActivity
 
 object WidgetRenderer {
@@ -62,14 +63,22 @@ object WidgetRenderer {
             views.setViewVisibility(R.id.widget_header, View.GONE)
         }
 
+        val app = context.applicationContext as? QrWidgetApp
+        val settings = app?.repository?.getSettings()
+        val strings = AppStringsResolver.resolve(settings?.language ?: com.toanbb.bankqrwidget.domain.model.AppLanguage.SYSTEM)
+
         val resolvedSlots = WidgetConfigResolver.resolveSlots(
             config = sanitized,
             accounts = accounts,
+            unassignedLabel = strings.unassignedLabel,
+            unassignedSubtitle = strings.unassignedSubtitle,
+            savedImageSubtitle = strings.modeSavedImage,
+            scannedQrSubtitle = strings.scannedQrSubtitle,
             bankShortNameLookup = { bin -> BankCatalog.findByBin(bin)?.shortName }
         )
 
         val slotIds = slotViewIdsFor(sanitized.size)
-        val logoLoader = (context.applicationContext as? QrWidgetApp)?.bankLogoLoader
+        val logoLoader = app?.bankLogoLoader
         val slotBgBitmap = createRoundedBitmap(
             widthPx = 200,
             heightPx = 120,

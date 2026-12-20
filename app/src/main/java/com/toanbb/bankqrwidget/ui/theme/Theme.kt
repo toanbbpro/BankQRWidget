@@ -1,15 +1,24 @@
 package com.toanbb.bankqrwidget.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.toanbb.bankqrwidget.domain.model.AppLanguage
+import com.toanbb.bankqrwidget.domain.model.AppThemeMode
+import com.toanbb.bankqrwidget.ui.i18n.AppStringsResolver
+import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 
 object BankQrTokens {
     val QrPaperBackground = Color(0xFFFFFFFF)
@@ -22,21 +31,24 @@ object BankQrTokens {
 }
 
 data class NamedColorPreset(
-    val name: String,
+    val nameVi: String,
+    val nameEn: String,
     val hex: Long
-)
+) {
+    fun localizedName(isVietnamese: Boolean): String = if (isVietnamese) nameVi else nameEn
+}
 
 val NamedColorPresets: List<NamedColorPreset> = listOf(
-    NamedColorPreset("Xanh đêm", 0xFF101828L),
-    NamedColorPreset("Xám đá", 0xFF1E293BL),
-    NamedColorPreset("Xanh dương", 0xFF1D4ED8L),
-    NamedColorPreset("Xanh ngọc", 0xFF0F766EL),
-    NamedColorPreset("Tím đậm", 0xFF7C3AEDL),
-    NamedColorPreset("Đỏ rượu", 0xFFBE123CL),
-    NamedColorPreset("Cam đất", 0xFFC2410CL),
-    NamedColorPreset("Trắng", 0xFFFFFFFFL),
-    NamedColorPreset("Xám sáng", 0xFFF1F5F9L),
-    NamedColorPreset("Đen mực", 0xFF0F172AL)
+    NamedColorPreset("Xanh đêm", "Midnight", 0xFF101828L),
+    NamedColorPreset("Xám đá", "Slate", 0xFF1E293BL),
+    NamedColorPreset("Xanh dương", "Royal Blue", 0xFF1D4ED8L),
+    NamedColorPreset("Xanh ngọc", "Teal", 0xFF0F766EL),
+    NamedColorPreset("Tím đậm", "Violet", 0xFF7C3AEDL),
+    NamedColorPreset("Đỏ rượu", "Crimson", 0xFFBE123CL),
+    NamedColorPreset("Cam đất", "Terracotta", 0xFFC2410CL),
+    NamedColorPreset("Trắng", "White", 0xFFFFFFFFL),
+    NamedColorPreset("Xám sáng", "Light Gray", 0xFFF1F5F9L),
+    NamedColorPreset("Đen mực", "Ink Black", 0xFF0F172AL)
 )
 
 val ColorPalettePresets: List<Long> = NamedColorPresets.map { it.hex }
@@ -114,12 +126,35 @@ private val AppTypography = Typography(
 
 @Composable
 fun BankQrWidgetTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    language: AppLanguage = AppLanguage.SYSTEM,
+    syncSystemBars: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
-        content = content
-    )
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (themeMode) {
+        AppThemeMode.SYSTEM -> systemDark
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+    }
+
+    val view = LocalView.current
+    if (syncSystemBars && !view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            }
+        }
+    }
+
+    val strings = AppStringsResolver.resolve(language)
+
+    CompositionLocalProvider(LocalAppStrings provides strings) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColors else LightColors,
+            typography = AppTypography,
+            content = content
+        )
+    }
 }

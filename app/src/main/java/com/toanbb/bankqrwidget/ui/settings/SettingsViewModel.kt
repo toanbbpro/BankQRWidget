@@ -23,9 +23,10 @@ class SettingsViewModel(
         existingId: String?,
         displayName: String,
         source: QrSource,
-        accentColorHex: Long
+        accentColorHex: Long,
+        isVietnamese: Boolean = true
     ): ValidationResult {
-        val result = AccountValidator.validate(displayName, source)
+        val result = AccountValidator.validate(displayName, source, isVietnamese)
         if (result is ValidationResult.Invalid) return result
 
         val account = BankAccount(
@@ -49,8 +50,11 @@ class SettingsViewModel(
         onWidgetsChanged()
     }
 
-    fun updateSettings(settings: AppSettings) {
+    fun updateSettings(settings: AppSettings, refreshWidgets: Boolean = false) {
         repository.updateSettings(settings)
+        if (refreshWidgets) {
+            onWidgetsChanged()
+        }
     }
 
     fun buildSourceFromScannedPayload(rawPayload: String): QrSource.RawPayload {
@@ -67,7 +71,7 @@ class SettingsViewModel(
         )
     }
 
-    fun suggestNameForPayload(rawPayload: String): String {
+    fun suggestNameForPayload(rawPayload: String, fallbackName: String = "QR đã quét"): String {
         val parsed = VietQrParser.parse(rawPayload)
         val bankName = BankCatalog.resolve(
             bankBin = parsed.bankBin,
@@ -77,7 +81,7 @@ class SettingsViewModel(
             bankName != null && !parsed.accountNumber.isNullOrBlank() ->
                 "$bankName ${parsed.accountNumber.takeLast(4)}"
             bankName != null -> bankName
-            else -> "QR đã quét"
+            else -> fallbackName
         }
     }
 }
