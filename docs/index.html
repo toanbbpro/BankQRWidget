@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Bank QR Widget - Tạo widget 1×1, 1×2, 1×4, 2×2 hiển thị mã QR chuyển khoản ngân hàng Việt Nam ngay trên màn hình chính Android." />
+
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Bank QR Widget" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+
+  <title>Bank QR Widget - Widget QR Ngân hàng trên màn hình chính Android</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <style>
+    html, body { height: 100%; }
+    html {
+      scroll-behavior: smooth;
+      scroll-snap-type: y mandatory;
+      overscroll-behavior-y: none;
+    }
+    .snap-section {
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+    .full-screen-section {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .bg-grid-pattern {
+      background-size: 36px 36px;
+      background-image:
+        linear-gradient(to right, rgba(226, 232, 240, 0.7) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.7) 1px, transparent 1px);
+      mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 60%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 60%, transparent 100%);
+    }
+    .bg-dot-pattern {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.35) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    .android-camera {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 11px;
+      height: 11px;
+      background: radial-gradient(circle at 35% 35%, #1e293b 0%, #090d16 55%, #000000 100%);
+      border-radius: 9999px;
+      z-index: 25;
+      box-shadow: inset 0 0 2px rgba(255, 255, 255, 0.22), 0 0.5px 1.5px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+    }
+
+    .reveal-up {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform;
+    }
+    .reveal-scale {
+      opacity: 0;
+      transform: scale(0.92) translateY(20px);
+      transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform;
+    }
+    .is-visible {
+      opacity: 1 !important;
+      transform: translate(0, 0) scale(1) !important;
+    }
+    .delay-75 { transition-delay: 75ms; }
+    .delay-150 { transition-delay: 150ms; }
+    .delay-200 { transition-delay: 200ms; }
+    .delay-300 { transition-delay: 300ms; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+    .animate-float { animation: floatSlow 6s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-700">
+
+  <!-- Header -->
+  <header class="fixed top-0 left-0 right-0 z-50 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/80 transition-all">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex justify-between items-center">
+      <a href="#hero" class="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+        <img src="favicon.png" alt="Bank QR Widget" class="w-8 h-8 rounded-lg object-contain border border-slate-200 bg-white shadow-xs" />
+        <span class="text-blue-700">Bank QR Widget</span>
+      </a>
+      <nav class="hidden md:flex items-center space-x-6 text-sm font-medium text-slate-600">
+        <a href="#hero" class="hover:text-blue-600 transition">Trang chủ</a>
+        <a href="#download" class="hover:text-blue-600 transition">Tải về</a>
+        <a href="#screenshots" class="hover:text-blue-600 transition">Giao diện</a>
+        <a href="#features" class="hover:text-blue-600 transition">Tính năng</a>
+        <a href="privacy.html" class="hover:text-blue-600 transition">Quyền riêng tư</a>
+        <a href="terms.html" class="hover:text-blue-600 transition">Điều khoản</a>
+      </nav>
+      <div class="flex items-center space-x-3">
+        <a href="https://github.com/toanbbpro/BankQRWidget" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub" class="text-slate-500 hover:text-slate-900 transition p-1.5">
+          <i class="fa-brands fa-github text-xl" aria-hidden="true"></i>
+        </a>
+        <a href="#download" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shadow-sm">
+          Tải app
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 1. HERO SECTION -->
+  <section id="hero" class="snap-section full-screen-section relative flex items-center justify-center pt-20 pb-12 overflow-hidden bg-slate-50">
+    <div class="absolute inset-0 bg-grid-pattern pointer-events-none"></div>
+    <div class="absolute -top-24 right-1/4 w-96 h-96 bg-blue-200/40 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-24 left-1/4 w-96 h-96 bg-teal-200/30 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="max-w-6xl mx-auto px-6 w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
+      <!-- Left Text -->
+      <div class="lg:col-span-7 text-center lg:text-left space-y-6">
+        <div class="reveal-up inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Offline 100% · 78 Ngân hàng VN · Android Widget</span>
+        </div>
+
+        <h1 class="reveal-up delay-75 text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.12]">
+          Chạm màn hình chính,<br/>
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-teal-600">
+            hiện mã QR tức thì
+          </span>
+        </h1>
+
+        <p class="reveal-up delay-150 text-slate-600 text-base sm:text-lg max-w-xl mx-auto lg:mx-0 leading-relaxed">
+          <strong>Bank QR Widget</strong> cho phép đặt 4 kích thước widget <strong>1×1, 1×2, 1×4, 2×2</strong> ngay trên màn hình chính. Sinh VietQR tĩnh ngoại tuyến, quét QR bằng camera, nhập ảnh sẵn có và tùy chỉnh mọi màu sắc, bo góc, tên tài khoản.
+        </p>
+
+        <div class="reveal-up delay-200 flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-1">
+          <a href="#download" class="inline-flex items-center gap-2.5 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3.5 rounded-2xl text-sm font-semibold shadow-lg shadow-blue-600/25 transition active:scale-95">
+            <i class="fa-brands fa-android text-lg"></i>
+            <span>Tải APK miễn phí</span>
+          </a>
+          <a href="#screenshots" class="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 px-5 py-3.5 rounded-2xl text-sm font-semibold shadow-xs transition">
+            <i class="fa-solid fa-mobile-screen text-blue-600"></i>
+            <span>Xem giao diện</span>
+          </a>
+          <a href="privacy.html" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-blue-600 px-3 py-2 text-sm font-medium transition">
+            <i class="fa-solid fa-shield-halved text-xs"></i>
+            <span>Chính sách quyền riêng tư</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right Floating Android Phone Mockup -->
+      <div class="lg:col-span-5 flex justify-center">
+        <div class="reveal-scale delay-200 animate-float relative w-[290px] sm:w-[310px] rounded-[2.6rem] bg-slate-900 p-2.5 shadow-2xl border border-slate-800">
+          <div class="android-camera"></div>
+          <div class="rounded-[2.1rem] overflow-hidden pt-8 pb-5 px-4 space-y-3.5"
+               style="background: linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%);">
+            <div class="flex justify-between items-center text-[11px] text-white/75 px-1">
+              <span>16:38</span>
+              <span class="flex items-center gap-1.5"><i class="fa-solid fa-wifi"></i> 95%</span>
+            </div>
+
+            <!-- 1x2 Widget -->
+            <div class="rounded-2xl p-2.5 bg-slate-950/90 border border-white/10 space-y-1.5">
+              <div class="text-[10px] font-bold text-white/90 px-1">BankQR Chính · 1×2</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div class="rounded-xl bg-slate-800/95 p-2 text-center">
+                  <div class="w-5 h-5 mx-auto rounded-full bg-emerald-600 text-white text-[8px] font-bold flex items-center justify-center mb-1">VCB</div>
+                  <div class="text-[11px] font-bold text-white truncate">VCB Lương</div>
+                  <div class="text-[9px] text-slate-300 truncate">Vietcombank</div>
+                </div>
+                <div class="rounded-xl bg-slate-800/95 p-2 text-center">
+                  <div class="w-5 h-5 mx-auto rounded-full bg-blue-600 text-white text-[8px] font-bold flex items-center justify-center mb-1">MB</div>
+                  <div class="text-[11px] font-bold text-white truncate">MB Chi tiêu</div>
+                  <div class="text-[9px] text-slate-300 truncate">MBBank</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1x4 Widget -->
+            <div class="rounded-2xl p-2 bg-slate-900/90 border border-white/10">
+              <div class="text-[10px] font-bold text-white/90 px-1 mb-1.5">Nhận chuyển khoản · 1×4</div>
+              <div class="grid grid-cols-4 gap-1">
+                <div class="rounded-lg bg-slate-800 p-1.5 text-center">
+                  <div class="w-4 h-4 mx-auto rounded-full bg-emerald-600 text-white text-[7px] font-bold flex items-center justify-center">V</div>
+                  <div class="text-[9px] font-semibold text-white truncate mt-0.5">VCB</div>
+                </div>
+                <div class="rounded-lg bg-slate-800 p-1.5 text-center">
+                  <div class="w-4 h-4 mx-auto rounded-full bg-blue-600 text-white text-[7px] font-bold flex items-center justify-center">M</div>
+                  <div class="text-[9px] font-semibold text-white truncate mt-0.5">MB</div>
+                </div>
+                <div class="rounded-lg bg-slate-800 p-1.5 text-center">
+                  <div class="w-4 h-4 mx-auto rounded-full bg-purple-600 text-white text-[7px] font-bold flex items-center justify-center">A</div>
+                  <div class="text-[9px] font-semibold text-white truncate mt-0.5">ACB</div>
+                </div>
+                <div class="rounded-lg bg-slate-800 p-1.5 text-center">
+                  <div class="w-4 h-4 mx-auto rounded-full bg-rose-600 text-white text-[7px] font-bold flex items-center justify-center">T</div>
+                  <div class="text-[9px] font-semibold text-white truncate mt-0.5">TCB</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Popup Preview Card -->
+            <div class="rounded-2xl bg-white p-3 shadow-xl text-center space-y-1.5">
+              <div class="flex items-center justify-between text-left">
+                <div>
+                  <div class="text-xs font-bold text-slate-900">VCB Lương</div>
+                  <div class="text-[10px] text-slate-500">Vietcombank · 0123456789</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[9px] font-semibold">Sửa</span>
+              </div>
+              <div class="w-24 h-24 mx-auto rounded-xl border border-slate-200 p-1.5 bg-white">
+                <svg viewBox="0 0 21 21" class="w-full h-full">
+                  <rect x="0" y="0" width="7" height="7" fill="#0F172A"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#0F172A"/>
+                  <rect x="14" y="0" width="7" height="7" fill="#0F172A"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3" fill="#0F172A"/>
+                  <rect x="0" y="14" width="7" height="7" fill="#0F172A"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3" fill="#0F172A"/>
+                  <rect x="9" y="2" width="2" height="2" fill="#0F172A"/><rect x="9" y="6" width="3" height="2" fill="#0F172A"/>
+                  <rect x="8" y="9" width="4" height="3" fill="#0F172A"/><rect x="13" y="9" width="3" height="2" fill="#0F172A"/>
+                  <rect x="10" y="14" width="3" height="3" fill="#0F172A"/><rect x="15" y="15" width="4" height="4" fill="#0F172A"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. DOWNLOAD SECTION -->
+  <section id="download" class="snap-section full-screen-section relative flex items-center justify-center py-24 overflow-hidden bg-white border-t border-slate-200/70">
+    <div class="absolute inset-0 bg-dot-pattern pointer-events-none opacity-60"></div>
+    <div class="max-w-4xl mx-auto px-6 w-full text-center space-y-8 relative z-10">
+      <div class="space-y-3">
+        <span class="reveal-up inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+          <i class="fa-solid fa-cloud-arrow-down"></i>
+          <span id="latest-version-badge">Phiên bản mới nhất: v0.1.0</span>
+        </span>
+        <h2 class="reveal-up delay-75 text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+          Tải Bank QR Widget cho Android
+        </h2>
+        <p class="reveal-up delay-150 text-slate-600 text-sm sm:text-base max-w-xl mx-auto">
+          Hỗ trợ Android 8.0+ · Tự động cập nhật qua Google Play In-App Updates hoặc GitHub Releases (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded font-mono">bankqrwidget-vX.Y.Z.apk</code>).
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
+        <a id="dl-apk" href="https://github.com/toanbbpro/BankQRWidget/releases/latest" target="_blank" rel="noopener noreferrer"
+           class="reveal-up delay-150 flex items-center gap-3.5 p-4 bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/60 rounded-2xl text-white shadow-md hover:shadow-xl transition text-left">
+          <i class="fa-brands fa-android text-2xl text-emerald-400 shrink-0"></i>
+          <div class="min-w-0">
+            <span id="sub-apk" class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold block">Tải trực tiếp</span>
+            <span id="label-apk" class="text-sm font-bold text-white block truncate">Android APK</span>
+          </div>
+        </a>
+
+        <a href="https://github.com/toanbbpro/BankQRWidget/releases" target="_blank" rel="noopener noreferrer"
+           class="reveal-up delay-200 flex items-center gap-3.5 p-4 bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-blue-500/60 rounded-2xl text-white shadow-md hover:shadow-xl transition text-left">
+          <i class="fa-brands fa-github text-2xl text-blue-400 shrink-0"></i>
+          <div class="min-w-0">
+            <span class="text-[10px] uppercase tracking-wider text-blue-400 font-semibold block">Mã nguồn &amp; Release</span>
+            <span class="text-sm font-bold text-white block truncate">GitHub Releases</span>
+          </div>
+        </a>
+
+        <div class="reveal-up delay-300 flex items-center gap-3.5 p-4 bg-slate-100 border border-slate-200 rounded-2xl text-slate-500 text-left opacity-80">
+          <i class="fa-brands fa-google-play text-2xl text-slate-400 shrink-0"></i>
+          <div class="min-w-0">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block">Sắp phát hành</span>
+            <span class="text-sm font-bold text-slate-700 block truncate">Google Play Store</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="reveal-up delay-300 pt-2 flex flex-wrap justify-center gap-4 text-xs text-slate-500">
+        <span><i class="fa-solid fa-check text-emerald-600 mr-1"></i>Không quảng cáo</span>
+        <span><i class="fa-solid fa-check text-emerald-600 mr-1"></i>Không thu thập dữ liệu</span>
+        <span><i class="fa-solid fa-check text-emerald-600 mr-1"></i>Độ phủ Unit Test &gt; 85%</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SCREENSHOTS / UI SHOWCASE SECTION -->
+  <section id="screenshots" class="snap-section full-screen-section relative flex items-center py-24 overflow-hidden bg-slate-50 border-t border-slate-200/70">
+    <div class="max-w-6xl mx-auto px-6 w-full space-y-8">
+      <div class="text-center space-y-2">
+        <h2 class="reveal-up text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+          Giao diện gọn nhẹ &amp; trực quan
+        </h2>
+        <p class="reveal-up delay-75 text-slate-600 text-sm sm:text-base max-w-xl mx-auto">
+          Thiết kế Material 3 sạch sẽ, mọi thao tác cài đặt widget và quản lý tài khoản đều nằm trong tầm tay.
+        </p>
+      </div>
+
+      <div class="flex gap-5 overflow-x-auto no-scrollbar pb-4 snap-x snap-mandatory">
+        <!-- Card 1: 4 Widget sizes -->
+        <div class="reveal-up shrink-0 w-[260px] snap-center bg-white border border-slate-200 rounded-3xl p-4 shadow-sm space-y-3">
+          <div class="rounded-2xl p-3 space-y-2 text-white" style="background: linear-gradient(135deg,#0f172a,#1e3a8a);">
+            <div class="rounded-xl bg-slate-950/90 p-2 text-[10px] font-bold">1×1 · 1×2 · 1×4 · 2×2</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div class="rounded-lg bg-slate-800 p-2 text-center text-[10px] font-semibold">VCB Lương</div>
+              <div class="rounded-lg bg-slate-800 p-2 text-center text-[10px] font-semibold">MB Bank</div>
+              <div class="rounded-lg bg-slate-800 p-2 text-center text-[10px] font-semibold">ACB Shop</div>
+              <div class="rounded-lg bg-slate-800 p-2 text-center text-[10px] font-semibold">Techcombank</div>
+            </div>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Đủ 4 cỡ Widget</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Hỗ trợ cả xếp ngang &amp; xếp dọc cho 1×2, 1×4.</p>
+          </div>
+        </div>
+
+        <!-- Card 2: Accounts & Quick Actions -->
+        <div class="reveal-up delay-75 shrink-0 w-[260px] snap-center bg-white border border-slate-200 rounded-3xl p-4 shadow-sm space-y-3">
+          <div class="rounded-2xl bg-slate-100 p-3 space-y-2">
+            <div class="grid grid-cols-3 gap-1 text-[9px] font-semibold text-center">
+              <div class="bg-blue-100 text-blue-800 py-1.5 rounded-lg">Quét QR</div>
+              <div class="bg-blue-100 text-blue-800 py-1.5 rounded-lg">Nhập ảnh</div>
+              <div class="bg-blue-600 text-white py-1.5 rounded-lg">+ Nhập tay</div>
+            </div>
+            <div class="bg-white rounded-xl p-2 flex items-center justify-between border border-slate-200">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center">VCB</span>
+                <span class="text-[11px] font-bold">VCB Lương</span>
+              </div>
+              <i class="fa-solid fa-pen text-[10px] text-slate-400"></i>
+            </div>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Thêm QR linh hoạt</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Nhập STK, quét camera hoặc tự đọc QR từ ảnh có sẵn.</p>
+          </div>
+        </div>
+
+        <!-- Card 3: QR Popup -->
+        <div class="reveal-up delay-150 shrink-0 w-[260px] snap-center bg-white border border-slate-200 rounded-3xl p-4 shadow-sm space-y-3">
+          <div class="rounded-2xl bg-slate-900/80 p-3">
+            <div class="bg-white rounded-2xl p-3 text-center space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-900">Techcombank</div>
+              <div class="w-16 h-16 mx-auto border border-slate-200 rounded-lg flex items-center justify-center text-slate-800">
+                <i class="fa-solid fa-qrcode text-4xl"></i>
+              </div>
+              <div class="flex gap-1 text-[9px] font-semibold">
+                <div class="flex-1 py-1 rounded-lg border border-slate-200 text-slate-700">Sao chép STK</div>
+                <div class="px-2.5 py-1 rounded-lg border border-slate-200 text-blue-600">Sửa</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Popup QR sắc nét</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Tự tăng độ sáng màn hình, giữ sáng &amp; sao chép STK 1 chạm.</p>
+          </div>
+        </div>
+
+        <!-- Card 4: Widget Customizer -->
+        <div class="reveal-up delay-200 shrink-0 w-[260px] snap-center bg-white border border-slate-200 rounded-3xl p-4 shadow-sm space-y-3">
+          <div class="rounded-2xl bg-slate-100 p-3 space-y-2">
+            <div class="flex gap-1.5 justify-center">
+              <span class="w-5 h-5 rounded-full bg-slate-900 border-2 border-blue-500"></span>
+              <span class="w-5 h-5 rounded-full bg-blue-700"></span>
+              <span class="w-5 h-5 rounded-full bg-teal-700"></span>
+              <span class="w-5 h-5 rounded-full bg-violet-600"></span>
+              <span class="w-5 h-5 rounded-full bg-rose-700"></span>
+            </div>
+            <div class="space-y-1 text-[10px] text-slate-600">
+              <div>Độ đậm nền: 96%</div>
+              <div class="h-1.5 bg-blue-600 rounded-full w-11/12"></div>
+              <div>Bo góc: 20dp</div>
+              <div class="h-1.5 bg-blue-600 rounded-full w-2/3"></div>
+            </div>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Tùy chỉnh mọi chi tiết</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Màu nền, màu ô, màu chữ, độ trong suốt &amp; tên riêng từng ô.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. FEATURES SECTION + FOOTER -->
+  <section id="features" class="snap-section relative overflow-hidden bg-gradient-to-b from-white via-blue-50/30 to-slate-50 border-t border-slate-200/70 pt-24 pb-8">
+    <div class="max-w-6xl mx-auto px-6 space-y-12">
+      <div class="text-center space-y-2">
+        <h2 class="reveal-up text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+          Tính năng nổi bật
+        </h2>
+        <p class="reveal-up delay-75 text-slate-600 text-sm sm:text-base max-w-xl mx-auto">
+          Nhanh, nhẹ, riêng tư tuyệt đối và tối ưu cho thói quen chuyển khoản VietQR tại Việt Nam.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="reveal-up bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-table-cells-large"></i></div>
+          <h3 class="font-bold text-base">4 kích thước Widget</h3>
+          <p class="text-sm text-slate-600">Đặt widget 1×1, 1×2, 1×4 hoặc 2×2. Ấn vào ô bất kỳ để mở ngay QR tương ứng.</p>
+        </div>
+
+        <div class="reveal-up delay-75 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-landmark"></i></div>
+          <h3 class="font-bold text-base">78 Ngân hàng VN + Logo</h3>
+          <p class="text-sm text-slate-600">Preload sẵn logo 78 ngân hàng NAPAS trong máy, tự nhận diện khi nhập BIN hoặc quét QR.</p>
+        </div>
+
+        <div class="reveal-up delay-150 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center"><i class="fa-solid fa-camera"></i></div>
+          <h3 class="font-bold text-base">Quét QR &amp; Nhập ảnh</h3>
+          <p class="text-sm text-slate-600">Hỗ trợ quét QR trực tiếp bằng CameraX hoặc trích mã/lưu ảnh QR từ thư viện ảnh.</p>
+        </div>
+
+        <div class="reveal-up delay-150 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-palette"></i></div>
+          <h3 class="font-bold text-base">Tùy biến giao diện sâu</h3>
+          <p class="text-sm text-slate-600">Chỉnh tên widget, màu nền/ô/chữ, bo góc, độ đậm, ẩn/hiện tiêu đề và tên từng tài khoản.</p>
+        </div>
+
+        <div class="reveal-up delay-200 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center"><i class="fa-solid fa-shield-halved"></i></div>
+          <h3 class="font-bold text-base">100% Cục bộ &amp; Riêng tư</h3>
+          <p class="text-sm text-slate-600">Sinh VietQR offline không cần mạng, không quảng cáo, không gửi dữ liệu tài khoản lên máy chủ.</p>
+        </div>
+
+        <div class="reveal-up delay-300 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs space-y-2.5">
+          <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-arrows-rotate"></i></div>
+          <h3 class="font-bold text-base">Tự động cập nhật</h3>
+          <p class="text-sm text-slate-600">Hỗ trợ cả Google Play In-App Updates và tải APK trực tiếp từ GitHub Releases.</p>
+        </div>
+      </div>
+
+      <footer class="pt-8 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-3">
+        <p>© 2026 Bank QR Widget. Phát triển bởi <a href="https://github.com/toanbbpro" target="_blank" rel="noopener noreferrer" class="text-slate-700 font-medium hover:underline">toanbbpro</a>.</p>
+        <div class="flex flex-wrap gap-5">
+          <a href="privacy.html" class="text-blue-600 font-semibold hover:underline">Chính sách quyền riêng tư</a>
+          <a href="terms.html" class="hover:text-slate-800 transition">Điều khoản dịch vụ</a>
+          <a href="https://github.com/toanbbpro/BankQRWidget/releases" target="_blank" rel="noopener noreferrer" class="hover:text-slate-800 transition">Bản phát hành</a>
+          <a href="https://github.com/toanbbpro/BankQRWidget/issues" target="_blank" rel="noopener noreferrer" class="hover:text-slate-800 transition">Báo lỗi / Góp ý</a>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <script>
+    // Reveal animation
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) entry.target.classList.add('is-visible');
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal-up, .reveal-scale').forEach(el => observer.observe(el));
+
+    // Fetch latest release APK from GitHub
+    fetch('https://api.github.com/repos/toanbbpro/BankQRWidget/releases/latest')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data || !data.tag_name) return;
+        const badge = document.getElementById('latest-version-badge');
+        if (badge) badge.textContent = `Phiên bản mới nhất: ${data.tag_name}`;
+        const apk = (data.assets || []).find(a => /^bankqrwidget-v\d+\.\d+\.\d+\.apk$/i.test(a.name));
+        if (apk && apk.browser_download_url) {
+          const link = document.getElementById('dl-apk');
+          const sub = document.getElementById('sub-apk');
+          const label = document.getElementById('label-apk');
+          if (link) link.href = apk.browser_download_url;
+          if (sub) sub.textContent = data.tag_name;
+          if (label) label.textContent = apk.name;
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
