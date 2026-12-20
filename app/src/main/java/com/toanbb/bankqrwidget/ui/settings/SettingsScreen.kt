@@ -77,6 +77,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.toanbb.bankqrwidget.BuildConfig
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.R
 import com.toanbb.bankqrwidget.data.BankCatalog
@@ -247,7 +248,11 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) {
         if (snapshot.settings.autoCheckUpdates) {
-            onCheckPlayUpdateFirst { runGitHubCheck(showUpToDateToast = false) }
+            onCheckPlayUpdateFirst {
+                if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
+                    runGitHubCheck(showUpToDateToast = false)
+                }
+            }
         }
     }
 
@@ -570,7 +575,11 @@ fun SettingsScreen(
 
                         SettingSwitchCard(
                             title = "Tự động kiểm tra cập nhật",
-                            description = "Kiểm tra Google Play & GitHub Release khi mở app",
+                            description = if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
+                                "Kiểm tra Google Play & GitHub Release khi mở app"
+                            } else {
+                                "Kiểm tra bản cập nhật mới từ Google Play khi mở app"
+                            },
                             checked = settings.autoCheckUpdates,
                             onCheckedChange = {
                                 viewModel.updateSettings(settings.copy(autoCheckUpdates = it))
@@ -594,23 +603,33 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                OutlinedTextField(
-                                    value = settings.githubRepo,
-                                    onValueChange = { repo ->
-                                        viewModel.updateSettings(settings.copy(githubRepo = repo))
-                                    },
-                                    label = { Text("GitHub Repo (owner/repo)") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Text(
-                                    text = "Định dạng file APK release: bankqrwidget-vX.Y.Z.apk",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
+                                    OutlinedTextField(
+                                        value = settings.githubRepo,
+                                        onValueChange = { repo ->
+                                            viewModel.updateSettings(settings.copy(githubRepo = repo))
+                                        },
+                                        label = { Text("GitHub Repo (owner/repo)") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text(
+                                        text = "Định dạng file APK release: bankqrwidget-vX.Y.Z.apk",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 OutlinedButton(
                                     onClick = {
-                                        onCheckPlayUpdateFirst { runGitHubCheck(showUpToDateToast = true) }
+                                        onCheckPlayUpdateFirst {
+                                            if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
+                                                runGitHubCheck(showUpToDateToast = true)
+                                            } else {
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar("Bạn đang dùng bản mới nhất (v$currentVersionName)")
+                                                }
+                                            }
+                                        }
                                     },
                                     enabled = !isCheckingUpdate,
                                     modifier = Modifier.fillMaxWidth()
@@ -670,7 +689,7 @@ fun SettingsScreen(
         )
     }
 
-    availableUpdate?.let { update ->
+    if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) availableUpdate?.let { update ->
         AlertDialog(
             onDismissRequest = { if (!isDownloadingUpdate) availableUpdate = null },
             title = { Text("Có bản cập nhật mới ${update.version}") },

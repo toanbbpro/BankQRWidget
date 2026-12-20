@@ -1,5 +1,6 @@
 # Keep Kotlinx Serialization generated serializers
--keepattributes *Annotation*, InnerClasses
+-keepattributes *Annotation*, InnerClasses, SourceFile, LineNumberTable
+-renamesourcefileattribute SourceFile
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
@@ -11,3 +12,11 @@
 -keepclassmembers class com.toanbb.bankqrwidget.** {
     *** Companion;
 }
+
+# Google Play Core / In-App Updates
+-keep class com.google.android.play.core.** { *; }
+-dontwarn com.google.android.play.core.**
+
+# ZXing & CameraX safety
+-keep class com.google.zxing.** { *; }
+-dontwarn com.google.zxing.**

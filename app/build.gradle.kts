@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -8,26 +10,52 @@ plugins {
 
 android {
     namespace = "com.toanbb.bankqrwidget"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.toanbb.bankqrwidget"
         minSdk = 26
-        targetSdk = 35
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+        targetSdk = 36
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 2
         versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("playStore") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_GITHUB_APK_UPDATE", "false")
+        }
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_GITHUB_APK_UPDATE", "true")
+        }
+    }
+
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    val keystoreProps = Properties().apply {
+        if (keystorePropsFile.exists()) {
+            keystorePropsFile.inputStream().use { load(it) }
+        }
+    }
     val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+        ?: keystoreProps.getProperty("storeFile")
+    val releaseKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        ?: keystoreProps.getProperty("storePassword", "")
+    val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+        ?: keystoreProps.getProperty("keyAlias", "")
+    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        ?: keystoreProps.getProperty("keyPassword", "")
+
     if (!releaseKeystorePath.isNullOrBlank()) {
         signingConfigs {
             create("release") {
-                storeFile = file(releaseKeystorePath)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+                storeFile = rootProject.file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -41,7 +69,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -104,7 +136,7 @@ val jacocoExclusions = listOf(
 )
 
 tasks.register<JacocoReport>("jacocoTestReport") {
-    dependsOn("testDebugUnitTest")
+    dependsOn("testGithubDebugUnitTest")
     group = "verification"
     description = "Generate JaCoCo XML and HTML coverage reports for debug unit tests."
 
@@ -114,10 +146,10 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         csv.required.set(false)
     }
 
-    val kotlinClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+    val kotlinClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/githubDebug")) {
         exclude(jacocoExclusions)
     }
-    val javaClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+    val javaClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/githubDebug/compileGithubDebugJavaWithJavac/classes")) {
         exclude(jacocoExclusions)
     }
 
@@ -126,8 +158,8 @@ tasks.register<JacocoReport>("jacocoTestReport") {
     executionData.setFrom(
         fileTree(layout.buildDirectory) {
             include(
-                "jacoco/testDebugUnitTest.exec",
-                "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+                "jacoco/testGithubDebugUnitTest.exec",
+                "outputs/unit_test_code_coverage/githubDebugUnitTest/testGithubDebugUnitTest.exec"
             )
         }
     )
@@ -138,10 +170,10 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
     group = "verification"
     description = "Verify JaCoCo minimum line coverage threshold."
 
-    val kotlinClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+    val kotlinClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/githubDebug")) {
         exclude(jacocoExclusions)
     }
-    val javaClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+    val javaClasses = fileTree(layout.buildDirectory.dir("intermediates/javac/githubDebug/compileGithubDebugJavaWithJavac/classes")) {
         exclude(jacocoExclusions)
     }
 
@@ -150,8 +182,8 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
     executionData.setFrom(
         fileTree(layout.buildDirectory) {
             include(
-                "jacoco/testDebugUnitTest.exec",
-                "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+                "jacoco/testGithubDebugUnitTest.exec",
+                "outputs/unit_test_code_coverage/githubDebugUnitTest/testGithubDebugUnitTest.exec"
             )
         }
     )

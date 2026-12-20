@@ -10,3 +10,6 @@ captures/
 .cxx/
 *.jks
 *.keystore
+keystore/
+keystore.properties
+store_assets/

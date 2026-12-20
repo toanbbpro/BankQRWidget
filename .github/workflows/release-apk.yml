@@ -39,9 +39,9 @@ jobs:
       - name: Run Unit Tests & JaCoCo Verification
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest jacocoTestReport jacocoTestCoverageVerification --no-daemon
+          ./gradlew testGithubDebugUnitTest jacocoTestReport jacocoTestCoverageVerification --no-daemon
 
-      - name: Build APK
+      - name: Build GitHub APK
         id: build
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -56,17 +56,17 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/release-keystore.jks
             export ANDROID_KEYSTORE_PATH="/tmp/release-keystore.jks"
-            ./gradlew assembleRelease \
+            ./gradlew assembleGithubRelease \
               -PappVersionName="$VERSION_NAME" \
               -PappVersionCode="$VERSION_CODE" \
               --no-daemon
-            APK_PATH="app/build/outputs/apk/release/${APK_NAME}"
+            APK_PATH="app/build/outputs/apk/github/release/${APK_NAME}"
           else
-            ./gradlew assembleDebug \
+            ./gradlew assembleGithubDebug \
               -PappVersionName="$VERSION_NAME" \
               -PappVersionCode="$VERSION_CODE" \
               --no-daemon
-            APK_PATH="app/build/outputs/apk/debug/${APK_NAME}"
+            APK_PATH="app/build/outputs/apk/github/debug/${APK_NAME}"
           fi
 
           if [ ! -f "$APK_PATH" ]; then
@@ -85,6 +85,6 @@ jobs:
             gh release upload "$TAG" "$APK_PATH" --clobber
           else
             gh release create "$TAG" "$APK_PATH" \
-              --title "BankQRWidget $TAG" \
+              --title "Bank QR Widget $TAG" \
               --generate-notes
           fi
