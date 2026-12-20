@@ -288,7 +288,7 @@ fun SettingsScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.app_logo),
-                            contentDescription = "Logo BankQRWidget",
+                            contentDescription = "Logo Bank QR Widget",
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(8.dp)),
@@ -475,7 +475,7 @@ fun SettingsScreen(
                         EmptyStateView(
                             icon = Icons.Default.Widgets,
                             title = "Chưa có widget nào trên màn hình chính",
-                            description = "Nhấn giữ màn hình chính → Widget → BankQRWidget để thêm cỡ 1×1, 1×2, 1×4 hoặc 2×2."
+                            description = "Nhấn giữ màn hình chính → Widget → Bank QR Widget để thêm cỡ 1×1, 1×2, 1×4 hoặc 2×2."
                         )
                     } else {
                         LazyColumn(

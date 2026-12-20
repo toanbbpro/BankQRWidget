@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">BankQRWidget</string>
+    <string name="app_name">Bank QR Widget</string>
     <string name="widget_label_1x1">BankQR 1×1 (1 tài khoản)</string>
     <string name="widget_label_1x2">BankQR 1×2 (2 tài khoản)</string>
     <string name="widget_label_1x4">BankQR 1×4 (4 tài khoản)</string>
