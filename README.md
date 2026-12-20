@@ -16,3 +16,14 @@
 ```bash
 ./gradlew testDebugUnitTest jacocoTestReport jacocoTestCoverageVerification assembleDebug
 ```
+
+## Tự động build & phát hành APK trên GitHub Release
+Mỗi khi push tag dạng `vX.Y.Z` (ví dụ `v0.1.2`):
+```bash
+git tag v0.1.2
+git push origin v0.1.2
+```
+GitHub Action (`.github/workflows/release-apk.yml`) sẽ tự động chạy Unit Test + JaCoCo, build `bankqrwidget-v0.1.2.apk`, tạo GitHub Release mới và đính kèm file APK vào Release.
+
+> Tùy chọn ký bản Release chính thức: thêm 4 GitHub Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (nếu chưa cấu hình, workflow tự build APK debug có sẵn chữ ký để cài đặt ngay).
+
