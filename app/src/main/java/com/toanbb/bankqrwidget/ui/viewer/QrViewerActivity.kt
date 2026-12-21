@@ -202,9 +202,11 @@ private fun QrViewerPopup(
     val strings = LocalAppStrings.current
     val context = LocalContext.current
 
-    var activeAmount by remember(state.accountId) { mutableStateOf<Long?>(null) }
+    var activeAmountText by remember(state.accountId) { mutableStateOf("") }
     var activeNote by remember(state.accountId) { mutableStateOf<String?>(null) }
-    var dynamicDialogSplitMode by remember { mutableStateOf<Boolean?>(null) }
+    var showSplitDialog by remember { mutableStateOf(false) }
+
+    val activeAmount = BillSplitter.parseAmount(activeAmountText)
 
     val dynamicPayload = remember(state.bankBin, state.accountNumber, activeAmount, activeNote) {
         if (state.canGenerateDynamicQr && (activeAmount != null || !activeNote.isNullOrBlank())) {
@@ -309,7 +311,9 @@ private fun QrViewerPopup(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                if (state.found && state.canGenerateDynamicQr) {
+                if (state.found && state.canGenerateDynamicQr &&
+                    (state.presets.isNotEmpty() || activeAmount != null || !activeNote.isNullOrBlank())
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -317,21 +321,11 @@ private fun QrViewerPopup(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilterChip(
-                            selected = activeAmount != null || !activeNote.isNullOrBlank(),
-                            onClick = { dynamicDialogSplitMode = false },
-                            label = { Text(strings.dynamicQrChipLabel, maxLines = 1) }
-                        )
-                        FilterChip(
-                            selected = false,
-                            onClick = { dynamicDialogSplitMode = true },
-                            label = { Text(strings.splitBillChipLabel, maxLines = 1) }
-                        )
                         if (activeAmount != null || !activeNote.isNullOrBlank()) {
                             FilterChip(
                                 selected = false,
                                 onClick = {
-                                    activeAmount = null
+                                    activeAmountText = ""
                                     activeNote = null
                                 },
                                 label = { Text(strings.resetStaticQrChipLabel, maxLines = 1) }
@@ -344,10 +338,10 @@ private fun QrViewerPopup(
                                 selected = isSelected,
                                 onClick = {
                                     if (isSelected) {
-                                        activeAmount = null
+                                        activeAmountText = ""
                                         activeNote = null
                                     } else {
-                                        activeAmount = preset.amountVnd
+                                        activeAmountText = preset.amountVnd.toString()
                                         activeNote = preset.note.takeIf { it.isNotBlank() }
                                     }
                                 },
@@ -366,7 +360,7 @@ private fun QrViewerPopup(
                                                     state.accountId?.let { accId ->
                                                         if (viewModel.deletePreset(accId, preset.id)) {
                                                             if (isSelected) {
-                                                                activeAmount = null
+                                                                activeAmountText = ""
                                                                 activeNote = null
                                                             }
                                                             onPresetsChanged()
@@ -447,31 +441,52 @@ private fun QrViewerPopup(
                         )
                     }
 
-                    if (amountText != null || !activeNote.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(12.dp)
+                    if (state.canGenerateDynamicQr) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                            OutlinedTextField(
+                                value = activeAmountText,
+                                onValueChange = { raw ->
+                                    activeAmountText = raw.filter { it.isDigit() }.take(11)
+                                },
+                                placeholder = {
+                                    Text(
+                                        text = strings.inlineAmountPlaceholder,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                trailingIcon = if (activeAmountText.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { activeAmountText = "" }) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = strings.resetStaticQrChipLabel,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                } else null,
+                                supportingText = if (amountText != null || !activeNote.isNullOrBlank()) {
+                                    {
+                                        val summary = listOfNotNull(amountText, activeNote).joinToString(" · ")
+                                        Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                } else null,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            OutlinedButton(
+                                onClick = { showSplitDialog = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
                             ) {
-                                if (amountText != null) {
-                                    Text(
-                                        text = amountText,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                                if (!activeNote.isNullOrBlank()) {
-                                    Text(
-                                        text = activeNote!!,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                    )
-                                }
+                                Text(strings.splitMoneyBtnLabel, maxLines = 1)
                             }
                         }
                     }
@@ -602,11 +617,11 @@ private fun QrViewerPopup(
         }
     }
 
-    dynamicDialogSplitMode?.let { initialSplit ->
+    if (showSplitDialog) {
         DynamicQrDialog(
             initialAmount = activeAmount,
             initialNote = activeNote.orEmpty(),
-            initialSplitEnabled = initialSplit,
+            initialSplitEnabled = true,
             onSavePreset = { label, amount, note ->
                 val accId = state.accountId ?: return@DynamicQrDialog
                 if (viewModel.savePreset(accId, label, amount, note) != null) {
@@ -615,16 +630,16 @@ private fun QrViewerPopup(
                 }
             },
             onApply = { amount, note ->
-                activeAmount = amount
+                activeAmountText = amount?.toString().orEmpty()
                 activeNote = note?.takeIf { it.isNotBlank() }
-                dynamicDialogSplitMode = null
+                showSplitDialog = false
             },
             onReset = {
-                activeAmount = null
+                activeAmountText = ""
                 activeNote = null
-                dynamicDialogSplitMode = null
+                showSplitDialog = false
             },
-            onDismiss = { dynamicDialogSplitMode = null }
+            onDismiss = { showSplitDialog = false }
         )
     }
 }
@@ -633,7 +648,7 @@ private fun QrViewerPopup(
 private fun DynamicQrDialog(
     initialAmount: Long?,
     initialNote: String,
-    initialSplitEnabled: Boolean = false,
+    initialSplitEnabled: Boolean = true,
     onSavePreset: (label: String, amountVnd: Long, note: String) -> Unit,
     onApply: (amountVnd: Long?, note: String?) -> Unit,
     onReset: () -> Unit,
@@ -657,7 +672,7 @@ private fun DynamicQrDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.dynamicQrDialogTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        title = { Text(strings.splitMoneyDialogTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -827,17 +842,12 @@ private fun DynamicQrDialog(
                     }
                 }
             ) {
-                Text(strings.generateDynamicQrBtn)
+                Text(strings.confirmAction)
             }
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = onReset) {
-                    Text(strings.resetStaticQrChipLabel)
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(strings.cancelAction)
-                }
+            TextButton(onClick = onDismiss) {
+                Text(strings.cancelAction)
             }
         }
     )
