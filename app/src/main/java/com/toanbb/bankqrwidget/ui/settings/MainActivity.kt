@@ -13,6 +13,7 @@ import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.data.update.ApkInstaller
 import com.toanbb.bankqrwidget.data.update.GitHubReleaseClient
 import com.toanbb.bankqrwidget.data.update.PlayInAppUpdateHelper
+import com.toanbb.bankqrwidget.lockscreen.LockScreenCardNotifier
 import com.toanbb.bankqrwidget.ui.theme.BankQrWidgetTheme
 import com.toanbb.bankqrwidget.widget.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +42,10 @@ class MainActivity : ComponentActivity() {
 
         val viewModel = SettingsViewModel(
             repository = app.repository,
-            onWidgetsChanged = { WidgetUpdater.updateAllWidgets(this) }
+            onWidgetsChanged = {
+                WidgetUpdater.updateAllWidgets(this)
+                LockScreenCardNotifier.sync(this)
+            }
         )
 
         val releaseClient = GitHubReleaseClient()

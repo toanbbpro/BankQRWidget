@@ -1,9 +1,11 @@
 package com.toanbb.bankqrwidget.ui.viewer
 
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
@@ -83,6 +85,27 @@ class QrViewerActivity : ComponentActivity() {
         if (state.keepScreenOn) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+        if (settings.showQrOnLockScreen) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true)
+                setTurnScreenOn(true)
+            } else {
+                @Suppress("DEPRECATION")
+                window.addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                )
+            }
+        }
+
+        val openEditAccount: (String) -> Unit = { id ->
+            val editIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_EDIT_ACCOUNT_ID, id)
+            }
+            startActivity(editIntent)
+            closePopup()
+        }
 
         setContent {
             BankQrWidgetTheme(
@@ -101,12 +124,19 @@ class QrViewerActivity : ComponentActivity() {
                         copyToClipboard(number, strings.copiedToast(number), strings.accountNumberLabel)
                     },
                     onEditAccount = { id ->
-                        val editIntent = Intent(this, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            putExtra(MainActivity.EXTRA_EDIT_ACCOUNT_ID, id)
+                        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                        if (keyguardManager?.isKeyguardLocked == true) {
+                            keyguardManager.requestDismissKeyguard(
+                                this,
+                                object : KeyguardManager.KeyguardDismissCallback() {
+                                    override fun onDismissSucceeded() {
+                                        openEditAccount(id)
+                                    }
+                                }
+                            )
+                        } else {
+                            openEditAccount(id)
                         }
-                        startActivity(editIntent)
-                        closePopup()
                     },
                     onDismiss = closePopup
                 )
@@ -124,6 +154,7 @@ class QrViewerActivity : ComponentActivity() {
         const val EXTRA_ACCOUNT_ID = "extra_account_id"
         const val EXTRA_OVERRIDE_LABEL = "extra_override_label"
         const val EXTRA_FROM_WIDGET = "extra_from_widget"
+        const val EXTRA_FROM_LOCK_SCREEN = "extra_from_lock_screen"
     }
 }
 

@@ -1,11 +1,13 @@
 package com.toanbb.bankqrwidget.ui.settings
 
+import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +16,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +64,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,6 +114,8 @@ import com.toanbb.bankqrwidget.R
 import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.data.update.ApkInstaller
 import com.toanbb.bankqrwidget.data.update.GitHubReleaseClient
+import com.toanbb.bankqrwidget.domain.logic.LockScreenResolver
+import com.toanbb.bankqrwidget.domain.logic.LockScreenStrategy
 import com.toanbb.bankqrwidget.domain.model.AppLanguage
 import com.toanbb.bankqrwidget.domain.model.AppThemeMode
 import com.toanbb.bankqrwidget.domain.model.BankAccount
@@ -118,6 +124,7 @@ import com.toanbb.bankqrwidget.domain.model.WidgetConfig
 import com.toanbb.bankqrwidget.domain.qr.VietQrEncoder
 import com.toanbb.bankqrwidget.domain.update.AvailableUpdate
 import com.toanbb.bankqrwidget.domain.update.UpdateCheckResult
+import com.toanbb.bankqrwidget.lockscreen.LockScreenCardNotifier
 import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.onboarding.FirstLaunchOnboardingOverlay
 import com.toanbb.bankqrwidget.ui.scanner.QrScannerActivity
@@ -165,6 +172,21 @@ fun SettingsScreen(
     var replayGuideMode by remember { mutableStateOf(false) }
     var showAppInfoDialog by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.updateSettings(
+                snapshot.settings.copy(lockScreenCardEnabled = true),
+                refreshWidgets = true
+            )
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(strings.lockScreenNotifPermissionDenied)
+            }
+        }
+    }
 
     val quickScannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -673,6 +695,133 @@ fun SettingsScreen(
                                         viewModel.updateSettings(settings.copy(autoCheckUpdates = it))
                                     }
                                 )
+                            }
+                        }
+
+                        // Lock Screen Custom Card & OEM-aware advice
+                        val lockScreenAdvice = remember {
+                            LockScreenResolver.detectOemAdvice(Build.MANUFACTURER, Build.VERSION.SDK_INT)
+                        }
+                        val lockScreenAdviceText = when (lockScreenAdvice.recommendedStrategy) {
+                            LockScreenStrategy.REAL_WIDGET_LOCKSTAR -> strings.lockScreenAdviceSamsung
+                            LockScreenStrategy.REAL_WIDGET_HUB -> strings.lockScreenAdvicePixelHub
+                            LockScreenStrategy.CUSTOM_LOCK_CARD -> strings.lockScreenAdviceCustomCard
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = strings.lockScreenCardTitle,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = lockScreenAdviceText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (lockScreenAdvice.recommendedStrategy == LockScreenStrategy.REAL_WIDGET_LOCKSTAR) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val launchIntent = context.packageManager
+                                                    .getLaunchIntentForPackage("com.samsung.android.goodlock")
+                                                if (launchIntent != null) {
+                                                    context.startActivity(launchIntent)
+                                                } else {
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar(
+                                                            strings.lockScreenGoodLockNotInstalledMsg
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(strings.lockScreenOpenGoodLockBtn)
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingSwitchRow(
+                                    title = strings.lockScreenEnableCard,
+                                    checked = settings.lockScreenCardEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            !LockScreenCardNotifier.hasNotificationPermission(context)
+                                        ) {
+                                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            viewModel.updateSettings(
+                                                settings.copy(lockScreenCardEnabled = enable),
+                                                refreshWidgets = true
+                                            )
+                                        }
+                                    }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingSwitchRow(
+                                    title = strings.lockScreenShowWithoutUnlock,
+                                    checked = settings.showQrOnLockScreen,
+                                    onCheckedChange = { allow ->
+                                        viewModel.updateSettings(settings.copy(showQrOnLockScreen = allow))
+                                    }
+                                )
+                                if (settings.lockScreenCardEnabled) {
+                                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (snapshot.accounts.isEmpty()) {
+                                            Text(
+                                                text = strings.lockScreenNeedAccountHint,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        } else {
+                                            Text(
+                                                text = strings.lockScreenSelectAccountsLabel,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Row(
+                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                val effectiveSelectedIds = LockScreenResolver
+                                                    .resolveCardAccounts(settings.lockScreenAccountIds, snapshot.accounts)
+                                                    .map { it.id }
+                                                snapshot.accounts.forEach { acc ->
+                                                    val isSelected = acc.id in effectiveSelectedIds
+                                                    FilterChip(
+                                                        selected = isSelected,
+                                                        onClick = {
+                                                            val nextIds = LockScreenResolver.toggleAccountSelection(
+                                                                currentIds = settings.lockScreenAccountIds,
+                                                                accountId = acc.id
+                                                            )
+                                                            viewModel.updateSettings(
+                                                                settings.copy(lockScreenAccountIds = nextIds),
+                                                                refreshWidgets = true
+                                                            )
+                                                        },
+                                                        label = { Text(acc.displayName, maxLines = 1) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 

@@ -5,6 +5,7 @@ import com.toanbb.bankqrwidget.data.BankLogoLoader
 import com.toanbb.bankqrwidget.data.InternalImageStore
 import com.toanbb.bankqrwidget.data.QrWidgetRepository
 import com.toanbb.bankqrwidget.data.SharedPreferencesLocalStorage
+import com.toanbb.bankqrwidget.lockscreen.LockScreenCardNotifier
 
 class QrWidgetApp : Application() {
     lateinit var imageStore: InternalImageStore
@@ -24,5 +25,6 @@ class QrWidgetApp : Application() {
             localStorage = SharedPreferencesLocalStorage(this),
             imageStore = imageStore
         )
+        LockScreenCardNotifier.sync(this)
     }
 }

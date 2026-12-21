@@ -150,7 +150,20 @@ data class AppStrings(
     val guideStep3Desc: String,
     val guideStep4Title: String,
     val guideStep4Desc: String,
-    val replayGuideBtn: String
+    val replayGuideBtn: String,
+    // Lock Screen Custom Card & OEM recommendations
+    val lockScreenCardTitle: String,
+    val lockScreenEnableCard: String,
+    val lockScreenShowWithoutUnlock: String,
+    val lockScreenSelectAccountsLabel: String,
+    val lockScreenNeedAccountHint: String,
+    val lockScreenNotifPermissionDenied: String,
+    val lockScreenAdviceSamsung: String,
+    val lockScreenAdvicePixelHub: String,
+    val lockScreenAdviceCustomCard: String,
+    val lockScreenOpenGoodLockBtn: String,
+    val lockScreenGoodLockNotInstalledMsg: String,
+    val lockScreenTapToOpenQr: String
 )
 
 val ViStrings = AppStrings(
@@ -290,7 +303,19 @@ val ViStrings = AppStrings(
     guideStep3Desc = "Nhấn giữ màn hình chính → Widget → chọn Bank QR Widget (1×1, 1×2, 1×4, 2×2), sau đó tùy chỉnh màu sắc, bo góc và tên từng ô tại đây.",
     guideStep4Title = "4. Dark Mode & Ngôn ngữ",
     guideStep4Desc = "Bất kỳ lúc nào bạn cũng có thể đổi Giao diện Sáng/Tối, Ngôn ngữ hoặc bật tự động tăng sáng khi mở QR.",
-    replayGuideBtn = "Xem lại hướng dẫn sử dụng"
+    replayGuideBtn = "Xem lại hướng dẫn sử dụng",
+    lockScreenCardTitle = "Màn hình khóa",
+    lockScreenEnableCard = "Hiện Custom Card trên màn hình khóa",
+    lockScreenShowWithoutUnlock = "Hiện QR trực tiếp khi máy đang khóa",
+    lockScreenSelectAccountsLabel = "Chọn tối đa 2 tài khoản hiện trên card",
+    lockScreenNeedAccountHint = "Hãy thêm ít nhất 1 tài khoản QR để hiển thị Custom Card.",
+    lockScreenNotifPermissionDenied = "Cần cấp quyền thông báo để hiện Custom Card ngoài màn hình khóa.",
+    lockScreenAdviceSamsung = "Gợi ý Samsung: Bạn có thể đặt widget thật ngoài màn hình khóa bằng Good Lock → LockStar, hoặc bật Custom Card bên dưới.",
+    lockScreenAdvicePixelHub = "Gợi ý Pixel (Android 16+): Bạn có thể thêm widget thật vào màn hình khóa (Glanceable Hub), hoặc bật Custom Card bên dưới.",
+    lockScreenAdviceCustomCard = "Thiết bị này chưa hỗ trợ widget bên thứ 3 trực tiếp ngoài màn hình khóa. Hãy bật Custom Card bên dưới để mở nhanh QR.",
+    lockScreenOpenGoodLockBtn = "Mở Good Lock",
+    lockScreenGoodLockNotInstalledMsg = "Chưa cài Good Lock. Hãy tải Good Lock từ Galaxy Store rồi mở LockStar.",
+    lockScreenTapToOpenQr = "Chạm mở QR"
 )
 
 val EnStrings = AppStrings(
@@ -430,7 +455,19 @@ val EnStrings = AppStrings(
     guideStep3Desc = "Long-press your home screen → Widgets → Bank QR Widget (1×1, 1×2, 1×4, 2×2), then customize colors, radius, and slot names here.",
     guideStep4Title = "4. Dark Mode & Language",
     guideStep4Desc = "Switch Light/Dark theme, change language anytime, or keep auto max brightness enabled for fast QR scanning.",
-    replayGuideBtn = "Replay app walkthrough"
+    replayGuideBtn = "Replay app walkthrough",
+    lockScreenCardTitle = "Lock Screen",
+    lockScreenEnableCard = "Show Custom Card on lock screen",
+    lockScreenShowWithoutUnlock = "Show QR without unlocking device",
+    lockScreenSelectAccountsLabel = "Select up to 2 accounts for the card",
+    lockScreenNeedAccountHint = "Add at least 1 QR account to show the Custom Card.",
+    lockScreenNotifPermissionDenied = "Notification permission is required to show the Custom Card on the lock screen.",
+    lockScreenAdviceSamsung = "Samsung tip: You can place real widgets on the lock screen via Good Lock → LockStar, or enable Custom Card below.",
+    lockScreenAdvicePixelHub = "Pixel (Android 16+) tip: You can add real widgets to the lock screen hub, or enable Custom Card below.",
+    lockScreenAdviceCustomCard = "This device does not support third-party lock screen widgets natively. Enable Custom Card below for instant QR access.",
+    lockScreenOpenGoodLockBtn = "Open Good Lock",
+    lockScreenGoodLockNotInstalledMsg = "Good Lock is not installed. Install Good Lock from Galaxy Store and open LockStar.",
+    lockScreenTapToOpenQr = "Tap for QR"
 )
 
 object AppStringsResolver {
