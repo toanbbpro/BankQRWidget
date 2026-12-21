@@ -47,7 +47,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -421,8 +421,29 @@ private fun QrViewerPopup(
                     }
 
                     val amountText = activeAmount?.let { BillSplitter.formatVnd(it) }
-                    if (amountText != null || !activeNote.isNullOrBlank()) {
+
+                    if (state.accountHolder.isNotBlank()) {
                         Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = state.accountHolder.uppercase(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    if (!state.accountNumber.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = state.accountNumber,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (amountText != null || !activeNote.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             shape = RoundedCornerShape(12.dp)
@@ -450,24 +471,7 @@ private fun QrViewerPopup(
                         }
                     }
 
-                    if (state.accountHolder.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = state.accountHolder.uppercase(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
                     if (!state.accountNumber.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = state.accountNumber,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -630,15 +634,16 @@ private fun DynamicQrDialog(
 ) {
     val strings = LocalAppStrings.current
     var amountInput by remember { mutableStateOf(initialAmount?.toString().orEmpty()) }
-    var peopleCount by remember { mutableIntStateOf(1) }
-    var roundUpThousand by remember { mutableStateOf(true) }
+    var splitEnabled by remember { mutableStateOf(false) }
+    var peopleCount by remember { mutableIntStateOf(2) }
+    var roundUpThousand by remember { mutableStateOf(false) }
     var noteInput by remember { mutableStateOf(initialNote) }
     var presetLabel by remember { mutableStateOf("") }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val parsedTotal = BillSplitter.parseAmount(amountInput)
     val computedAmount = parsedTotal?.let {
-        if (peopleCount > 1) BillSplitter.split(it, peopleCount, roundUpThousand) else it
+        if (splitEnabled && peopleCount > 1) BillSplitter.split(it, peopleCount, roundUpThousand) else it
     }
     val normalizedNote = remember(noteInput) { VietQrEncoder.normalizeTransferNote(noteInput) }
     val quickAmounts = listOf(50_000L to "50k", 100_000L to "100k", 200_000L to "200k", 500_000L to "500k")
@@ -683,53 +688,88 @@ private fun DynamicQrDialog(
                     }
                 }
 
-                // Bill split controls
+                // Bill split toggle (linked with round-up toggle)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val next = !splitEnabled
+                            splitEnabled = next
+                            roundUpThousand = next
+                            if (next && peopleCount < 2) peopleCount = 2
+                        },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(strings.billSplitPeopleLabel, style = MaterialTheme.typography.bodyMedium)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { if (peopleCount > 1) peopleCount-- },
-                            enabled = peopleCount > 1
-                        ) {
-                            Icon(Icons.Default.Remove, contentDescription = "-")
+                    Switch(
+                        checked = splitEnabled,
+                        onCheckedChange = { next ->
+                            splitEnabled = next
+                            roundUpThousand = next
+                            if (next && peopleCount < 2) peopleCount = 2
                         }
-                        Text(
-                            text = peopleCount.toString(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                        IconButton(onClick = { if (peopleCount < 50) peopleCount++ }) {
-                            Icon(Icons.Default.Add, contentDescription = "+")
+                    )
+                }
+
+                if (splitEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (computedAmount != null) {
+                            Text(
+                                text = strings.perPersonResultLabel(BillSplitter.formatVnd(computedAmount)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.width(1.dp))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { if (peopleCount > 2) peopleCount-- },
+                                enabled = peopleCount > 2
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = "-")
+                            }
+                            Text(
+                                text = peopleCount.toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                            IconButton(onClick = { if (peopleCount < 50) peopleCount++ }) {
+                                Icon(Icons.Default.Add, contentDescription = "+")
+                            }
                         }
                     }
                 }
 
-                if (peopleCount > 1) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { roundUpThousand = !roundUpThousand },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = roundUpThousand,
-                            onCheckedChange = { roundUpThousand = it }
-                        )
-                        Text(strings.roundUpThousandLabel, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (computedAmount != null) {
-                        Text(
-                            text = strings.perPersonResultLabel(BillSplitter.formatVnd(computedAmount)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                // Round-up switch: dimmed and OFF when splitEnabled is OFF
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = splitEnabled) { roundUpThousand = !roundUpThousand },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.roundUpThousandLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (splitEnabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        }
+                    )
+                    Switch(
+                        checked = roundUpThousand,
+                        onCheckedChange = { roundUpThousand = it },
+                        enabled = splitEnabled
+                    )
                 }
 
                 OutlinedTextField(

@@ -53,7 +53,6 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
@@ -687,14 +686,6 @@ fun SettingsScreen(
                                         viewModel.updateSettings(settings.copy(keepScreenOn = it))
                                     }
                                 )
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                                SettingSwitchRow(
-                                    title = strings.autoUpdateTitle,
-                                    checked = settings.autoCheckUpdates,
-                                    onCheckedChange = {
-                                        viewModel.updateSettings(settings.copy(autoCheckUpdates = it))
-                                    }
-                                )
                             }
                         }
 
@@ -825,6 +816,16 @@ fun SettingsScreen(
                             }
                         }
 
+                        OutlinedButton(
+                            onClick = {
+                                selectedTab = 0
+                                replayGuideMode = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(strings.replayGuideBtn)
+                        }
+
                         // App Information Card (modeled on vie_lich)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -874,45 +875,12 @@ fun SettingsScreen(
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     OutlinedButton(
-                                        onClick = {
-                                            onCheckPlayUpdateFirst {
-                                                if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
-                                                    runGitHubCheck(showUpToDateToast = true)
-                                                } else {
-                                                    scope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            strings.upToDateMsg(currentVersionName)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        enabled = !isCheckingUpdate,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.SystemUpdate,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = if (isCheckingUpdate) {
-                                                strings.checkingUpdate
-                                            } else {
-                                                strings.updateBtnLabel
-                                            },
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                    }
-
-                                    OutlinedButton(
                                         onClick = { showAppInfoDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Info,
@@ -928,26 +896,21 @@ fun SettingsScreen(
 
                                     OutlinedButton(
                                         onClick = { showSupportDialog = true },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.LocalCafe,
-                                            contentDescription = strings.supportBtnLabel,
-                                            modifier = Modifier.size(18.dp)
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = strings.supportBtnLabel,
+                                            style = MaterialTheme.typography.labelLarge
                                         )
                                     }
                                 }
                             }
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                selectedTab = 0
-                                replayGuideMode = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(strings.replayGuideBtn)
                         }
                     }
                 }
