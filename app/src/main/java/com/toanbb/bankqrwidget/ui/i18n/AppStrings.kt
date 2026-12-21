@@ -166,6 +166,7 @@ data class AppStrings(
     val lockScreenTapToOpenQr: String,
     // Dynamic VietQR, Bill Split, Share & Save QR Card (v0.4.0)
     val dynamicQrChipLabel: String,
+    val splitBillChipLabel: String,
     val resetStaticQrChipLabel: String,
     val dynamicQrDialogTitle: String,
     val amountInputLabel: String,
@@ -337,6 +338,7 @@ val ViStrings = AppStrings(
     lockScreenGoodLockNotInstalledMsg = "Chưa cài Good Lock. Hãy tải Good Lock từ Galaxy Store rồi mở LockStar.",
     lockScreenTapToOpenQr = "Chạm mở QR",
     dynamicQrChipLabel = "+ Số tiền",
+    splitBillChipLabel = "Chia bill",
     resetStaticQrChipLabel = "QR gốc",
     dynamicQrDialogTitle = "Tạo VietQR động / Chia bill",
     amountInputLabel = "Tổng số tiền (VNĐ)",
@@ -508,6 +510,7 @@ val EnStrings = AppStrings(
     lockScreenGoodLockNotInstalledMsg = "Good Lock is not installed. Install Good Lock from Galaxy Store and open LockStar.",
     lockScreenTapToOpenQr = "Tap for QR",
     dynamicQrChipLabel = "+ Amount",
+    splitBillChipLabel = "Split bill",
     resetStaticQrChipLabel = "Static QR",
     dynamicQrDialogTitle = "Dynamic VietQR / Split Bill",
     amountInputLabel = "Total amount (VND)",

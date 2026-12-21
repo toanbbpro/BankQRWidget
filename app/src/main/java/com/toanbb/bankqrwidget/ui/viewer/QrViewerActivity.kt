@@ -204,7 +204,7 @@ private fun QrViewerPopup(
 
     var activeAmount by remember(state.accountId) { mutableStateOf<Long?>(null) }
     var activeNote by remember(state.accountId) { mutableStateOf<String?>(null) }
-    var showDynamicDialog by remember { mutableStateOf(false) }
+    var dynamicDialogSplitMode by remember { mutableStateOf<Boolean?>(null) }
 
     val dynamicPayload = remember(state.bankBin, state.accountNumber, activeAmount, activeNote) {
         if (state.canGenerateDynamicQr && (activeAmount != null || !activeNote.isNullOrBlank())) {
@@ -319,8 +319,13 @@ private fun QrViewerPopup(
                     ) {
                         FilterChip(
                             selected = activeAmount != null || !activeNote.isNullOrBlank(),
-                            onClick = { showDynamicDialog = true },
+                            onClick = { dynamicDialogSplitMode = false },
                             label = { Text(strings.dynamicQrChipLabel, maxLines = 1) }
+                        )
+                        FilterChip(
+                            selected = false,
+                            onClick = { dynamicDialogSplitMode = true },
+                            label = { Text(strings.splitBillChipLabel, maxLines = 1) }
                         )
                         if (activeAmount != null || !activeNote.isNullOrBlank()) {
                             FilterChip(
@@ -597,10 +602,11 @@ private fun QrViewerPopup(
         }
     }
 
-    if (showDynamicDialog) {
+    dynamicDialogSplitMode?.let { initialSplit ->
         DynamicQrDialog(
             initialAmount = activeAmount,
             initialNote = activeNote.orEmpty(),
+            initialSplitEnabled = initialSplit,
             onSavePreset = { label, amount, note ->
                 val accId = state.accountId ?: return@DynamicQrDialog
                 if (viewModel.savePreset(accId, label, amount, note) != null) {
@@ -611,14 +617,14 @@ private fun QrViewerPopup(
             onApply = { amount, note ->
                 activeAmount = amount
                 activeNote = note?.takeIf { it.isNotBlank() }
-                showDynamicDialog = false
+                dynamicDialogSplitMode = null
             },
             onReset = {
                 activeAmount = null
                 activeNote = null
-                showDynamicDialog = false
+                dynamicDialogSplitMode = null
             },
-            onDismiss = { showDynamicDialog = false }
+            onDismiss = { dynamicDialogSplitMode = null }
         )
     }
 }
@@ -627,6 +633,7 @@ private fun QrViewerPopup(
 private fun DynamicQrDialog(
     initialAmount: Long?,
     initialNote: String,
+    initialSplitEnabled: Boolean = false,
     onSavePreset: (label: String, amountVnd: Long, note: String) -> Unit,
     onApply: (amountVnd: Long?, note: String?) -> Unit,
     onReset: () -> Unit,
@@ -634,9 +641,9 @@ private fun DynamicQrDialog(
 ) {
     val strings = LocalAppStrings.current
     var amountInput by remember { mutableStateOf(initialAmount?.toString().orEmpty()) }
-    var splitEnabled by remember { mutableStateOf(false) }
+    var splitEnabled by remember(initialSplitEnabled) { mutableStateOf(initialSplitEnabled) }
     var peopleCount by remember { mutableIntStateOf(2) }
-    var roundUpThousand by remember { mutableStateOf(false) }
+    var roundUpThousand by remember(initialSplitEnabled) { mutableStateOf(initialSplitEnabled) }
     var noteInput by remember { mutableStateOf(initialNote) }
     var presetLabel by remember { mutableStateOf("") }
     var validationError by remember { mutableStateOf<String?>(null) }
