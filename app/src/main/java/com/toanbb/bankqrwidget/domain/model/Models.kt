@@ -31,11 +31,20 @@ sealed interface QrSource {
 }
 
 @Serializable
+data class QrAmountPreset(
+    val id: String,
+    val label: String,
+    val amountVnd: Long,
+    val note: String = ""
+)
+
+@Serializable
 data class BankAccount(
     val id: String,
     val displayName: String,
     val source: QrSource,
-    val accentColorHex: Long = DEFAULT_ACCENT_COLOR
+    val accentColorHex: Long = DEFAULT_ACCENT_COLOR,
+    val presets: List<QrAmountPreset> = emptyList()
 ) {
     companion object {
         const val DEFAULT_ACCENT_COLOR = 0xFF1565C0L

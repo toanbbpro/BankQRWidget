@@ -163,7 +163,27 @@ data class AppStrings(
     val lockScreenAdviceCustomCard: String,
     val lockScreenOpenGoodLockBtn: String,
     val lockScreenGoodLockNotInstalledMsg: String,
-    val lockScreenTapToOpenQr: String
+    val lockScreenTapToOpenQr: String,
+    // Dynamic VietQR, Bill Split, Share & Save QR Card (v0.4.0)
+    val dynamicQrChipLabel: String,
+    val resetStaticQrChipLabel: String,
+    val dynamicQrDialogTitle: String,
+    val amountInputLabel: String,
+    val billSplitPeopleLabel: String,
+    val roundUpThousandLabel: String,
+    val perPersonResultLabel: (String) -> String,
+    val transferNoteLabel: String,
+    val normalizedNotePreview: (String) -> String,
+    val presetNameLabel: String,
+    val savePresetBtn: String,
+    val presetSavedMsg: String,
+    val deletePresetDesc: (String) -> String,
+    val generateDynamicQrBtn: String,
+    val shareQrBtn: String,
+    val saveQrImageBtn: String,
+    val qrImageSavedMsg: String,
+    val qrExportErrorMsg: String,
+    val invalidAmountHint: String
 )
 
 val ViStrings = AppStrings(
@@ -315,7 +335,26 @@ val ViStrings = AppStrings(
     lockScreenAdviceCustomCard = "Thiết bị này chưa hỗ trợ widget bên thứ 3 trực tiếp ngoài màn hình khóa. Hãy bật Custom Card bên dưới để mở nhanh QR.",
     lockScreenOpenGoodLockBtn = "Mở Good Lock",
     lockScreenGoodLockNotInstalledMsg = "Chưa cài Good Lock. Hãy tải Good Lock từ Galaxy Store rồi mở LockStar.",
-    lockScreenTapToOpenQr = "Chạm mở QR"
+    lockScreenTapToOpenQr = "Chạm mở QR",
+    dynamicQrChipLabel = "+ Số tiền",
+    resetStaticQrChipLabel = "QR gốc",
+    dynamicQrDialogTitle = "Tạo VietQR động / Chia bill",
+    amountInputLabel = "Tổng số tiền (VNĐ)",
+    billSplitPeopleLabel = "Chia cho (người)",
+    roundUpThousandLabel = "Làm tròn lên 1.000 đ",
+    perPersonResultLabel = { "Mỗi người: $it" },
+    transferNoteLabel = "Nội dung chuyển khoản (không bắt buộc)",
+    normalizedNotePreview = { "Nội dung trên QR: $it" },
+    presetNameLabel = "Tên preset (VD: Tiền nhà, Trà sữa)",
+    savePresetBtn = "Lưu preset",
+    presetSavedMsg = "Đã lưu preset số tiền",
+    deletePresetDesc = { "Xóa preset $it" },
+    generateDynamicQrBtn = "Tạo mã QR",
+    shareQrBtn = "Chia sẻ ảnh",
+    saveQrImageBtn = "Lưu ảnh",
+    qrImageSavedMsg = "Đã lưu ảnh QR vào thư viện (Pictures/BankQRWidget)",
+    qrExportErrorMsg = "Không thể xuất ảnh QR",
+    invalidAmountHint = "Vui lòng nhập số tiền hợp lệ (> 0)"
 )
 
 val EnStrings = AppStrings(
@@ -467,7 +506,26 @@ val EnStrings = AppStrings(
     lockScreenAdviceCustomCard = "This device does not support third-party lock screen widgets natively. Enable Custom Card below for instant QR access.",
     lockScreenOpenGoodLockBtn = "Open Good Lock",
     lockScreenGoodLockNotInstalledMsg = "Good Lock is not installed. Install Good Lock from Galaxy Store and open LockStar.",
-    lockScreenTapToOpenQr = "Tap for QR"
+    lockScreenTapToOpenQr = "Tap for QR",
+    dynamicQrChipLabel = "+ Amount",
+    resetStaticQrChipLabel = "Static QR",
+    dynamicQrDialogTitle = "Dynamic VietQR / Split Bill",
+    amountInputLabel = "Total amount (VND)",
+    billSplitPeopleLabel = "Split between (people)",
+    roundUpThousandLabel = "Round up to 1,000 VND",
+    perPersonResultLabel = { "Per person: $it" },
+    transferNoteLabel = "Transfer note (optional)",
+    normalizedNotePreview = { "QR note: $it" },
+    presetNameLabel = "Preset name (e.g. Rent, Coffee)",
+    savePresetBtn = "Save preset",
+    presetSavedMsg = "Amount preset saved",
+    deletePresetDesc = { "Delete preset $it" },
+    generateDynamicQrBtn = "Generate QR",
+    shareQrBtn = "Share image",
+    saveQrImageBtn = "Save image",
+    qrImageSavedMsg = "Saved QR card to Pictures/BankQRWidget",
+    qrExportErrorMsg = "Could not export QR image",
+    invalidAmountHint = "Please enter a valid amount (> 0)"
 )
 
 object AppStringsResolver {

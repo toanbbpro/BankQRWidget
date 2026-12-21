@@ -5,8 +5,10 @@ import com.toanbb.bankqrwidget.data.FakeLocalStorage
 import com.toanbb.bankqrwidget.data.QrWidgetRepository
 import com.toanbb.bankqrwidget.domain.model.BankAccount
 import com.toanbb.bankqrwidget.domain.model.QrSource
+import com.toanbb.bankqrwidget.domain.qr.VietQrParser
 import com.toanbb.bankqrwidget.ui.viewer.QrDisplayContent
 import com.toanbb.bankqrwidget.ui.viewer.QrViewerViewModel
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,5 +66,41 @@ class QrViewerViewModelTest {
         assertEquals("MBBank", rawState.bankName)
         assertEquals("bank_logos/mb.png", rawState.bankLogoAssetPath)
         assertEquals("555666", rawState.accountNumber)
+        assertTrue(rawState.canGenerateDynamicQr)
+        assertFalse(imgState.canGenerateDynamicQr)
+    }
+
+    @Test
+    fun `buildPayloadWithAmount and presets work end-to-end`() {
+        val repo = QrWidgetRepository(FakeLocalStorage(), FakeImageStore())
+        repo.upsertAccount(BankAccount("a1", "TPB", QrSource.BankAccount("970423", "91196797979")))
+        val vm = QrViewerViewModel(repo)
+
+        val state = vm.loadAccount("a1")
+        assertTrue(state.canGenerateDynamicQr)
+        val payload = vm.buildPayloadWithAmount(state, 50_000L, "Trà sữa")
+        val tags = VietQrParser.parseTlv(payload!!)
+        assertEquals("12", tags["01"])
+        assertEquals("50000", tags["54"])
+
+        val saved = vm.savePreset("a1", "", 35_000L, "Cà phê")
+        assertEquals("35k", saved?.label)
+        assertEquals("Ca phe", saved?.note)
+        assertEquals(1, vm.loadAccount("a1").presets.size)
+        assertEquals(null, vm.savePreset("a1", "Invalid", 0L, ""))
+        assertEquals(null, vm.savePreset("missing", "X", 10_000L, ""))
+
+        assertTrue(vm.deletePreset("a1", saved!!.id))
+        assertFalse(vm.deletePreset("a1", saved.id))
+        assertEquals(0, vm.loadAccount("a1").presets.size)
+    }
+
+    @Test
+    fun `legacy BankAccount json without presets deserializes cleanly`() {
+        val json = Json { ignoreUnknownKeys = true }
+        val legacy = json.decodeFromString<BankAccount>(
+            """{"id":"x","displayName":"VCB","source":{"type":"bank_account","bankBin":"970436","accountNumber":"123"}}"""
+        )
+        assertEquals(emptyList<Any>(), legacy.presets)
     }
 }

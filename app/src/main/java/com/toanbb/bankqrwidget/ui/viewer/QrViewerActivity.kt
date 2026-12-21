@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -14,10 +15,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,33 +30,55 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.data.BankCatalog
+import com.toanbb.bankqrwidget.domain.logic.BillSplitter
+import com.toanbb.bankqrwidget.domain.qr.VietQrEncoder
 import com.toanbb.bankqrwidget.ui.i18n.AppStringsResolver
 import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.settings.MainActivity
@@ -71,18 +96,18 @@ class QrViewerActivity : ComponentActivity() {
         val accountId = intent.getStringExtra(EXTRA_ACCOUNT_ID)
         val overrideLabel = intent.getStringExtra(EXTRA_OVERRIDE_LABEL)
         val fromWidget = intent.getBooleanExtra(EXTRA_FROM_WIDGET, false)
-        val state = viewModel.loadAccount(accountId, overrideLabel)
+        val initialState = viewModel.loadAccount(accountId, overrideLabel)
 
         val closePopup: () -> Unit = {
             if (fromWidget) finishAndRemoveTask() else finish()
         }
 
-        if (state.autoMaxBrightness) {
+        if (initialState.autoMaxBrightness) {
             window.attributes = window.attributes.apply {
                 screenBrightness = 1.0f
             }
         }
-        if (state.keepScreenOn) {
+        if (initialState.keepScreenOn) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         if (settings.showQrOnLockScreen) {
@@ -113,8 +138,10 @@ class QrViewerActivity : ComponentActivity() {
                 language = settings.language,
                 syncSystemBars = false
             ) {
+                var state by remember { mutableStateOf(initialState) }
                 QrViewerPopup(
                     state = state,
+                    viewModel = viewModel,
                     imageLoader = { path -> app.imageStore.loadBitmap(path) },
                     bankLogoLoader = { assetPath ->
                         val bank = BankCatalog.banks.firstOrNull { it.logoAssetPath == assetPath }
@@ -122,6 +149,9 @@ class QrViewerActivity : ComponentActivity() {
                     },
                     onCopyAccount = { number ->
                         copyToClipboard(number, strings.copiedToast(number), strings.accountNumberLabel)
+                    },
+                    onPresetsChanged = {
+                        state = viewModel.loadAccount(accountId, overrideLabel)
                     },
                     onEditAccount = { id ->
                         val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
@@ -161,13 +191,42 @@ class QrViewerActivity : ComponentActivity() {
 @Composable
 private fun QrViewerPopup(
     state: QrViewerUiState,
-    imageLoader: (String) -> android.graphics.Bitmap?,
-    bankLogoLoader: (String) -> android.graphics.Bitmap?,
+    viewModel: QrViewerViewModel,
+    imageLoader: (String) -> Bitmap?,
+    bankLogoLoader: (String) -> Bitmap?,
     onCopyAccount: (String) -> Unit,
+    onPresetsChanged: () -> Unit,
     onEditAccount: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
+
+    var activeAmount by remember(state.accountId) { mutableStateOf<Long?>(null) }
+    var activeNote by remember(state.accountId) { mutableStateOf<String?>(null) }
+    var showDynamicDialog by remember { mutableStateOf(false) }
+
+    val dynamicPayload = remember(state.bankBin, state.accountNumber, activeAmount, activeNote) {
+        if (state.canGenerateDynamicQr && (activeAmount != null || !activeNote.isNullOrBlank())) {
+            viewModel.buildPayloadWithAmount(state, activeAmount, activeNote)
+        } else {
+            null
+        }
+    }
+
+    val effectiveContent = remember(state.content, dynamicPayload) {
+        if (dynamicPayload != null) {
+            QrDisplayContent.GeneratedQr(dynamicPayload)
+        } else {
+            state.content
+        }
+    }
+
+    val displayBank = when (state.bankName) {
+        "Ảnh QR đã lưu" -> strings.savedImageSubtitle
+        "Mã QR đã quét" -> strings.scannedQrSubtitle
+        else -> state.bankName
+    }
 
     Box(
         modifier = Modifier
@@ -183,7 +242,7 @@ private fun QrViewerPopup(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp)
+                .padding(20.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -196,17 +255,18 @@ private fun QrViewerPopup(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val bankLogo = remember(state.bankLogoAssetPath) {
+                    state.bankLogoAssetPath?.let(bankLogoLoader)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val bankLogo = remember(state.bankLogoAssetPath) {
-                        state.bankLogoAssetPath?.let(bankLogoLoader)
-                    }
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
@@ -229,12 +289,7 @@ private fun QrViewerPopup(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            if (state.bankName.isNotBlank()) {
-                                val displayBank = when (state.bankName) {
-                                    "Ảnh QR đã lưu" -> strings.savedImageSubtitle
-                                    "Mã QR đã quét" -> strings.scannedQrSubtitle
-                                    else -> state.bankName
-                                }
+                            if (displayBank.isNotBlank()) {
                                 Text(
                                     text = displayBank,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -252,9 +307,77 @@ private fun QrViewerPopup(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                val content = state.content
+                if (state.found && state.canGenerateDynamicQr) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = activeAmount != null || !activeNote.isNullOrBlank(),
+                            onClick = { showDynamicDialog = true },
+                            label = { Text(strings.dynamicQrChipLabel, maxLines = 1) }
+                        )
+                        if (activeAmount != null || !activeNote.isNullOrBlank()) {
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    activeAmount = null
+                                    activeNote = null
+                                },
+                                label = { Text(strings.resetStaticQrChipLabel, maxLines = 1) }
+                            )
+                        }
+                        state.presets.forEach { preset ->
+                            val isSelected = activeAmount == preset.amountVnd &&
+                                (activeNote ?: "") == preset.note
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    if (isSelected) {
+                                        activeAmount = null
+                                        activeNote = null
+                                    } else {
+                                        activeAmount = preset.amountVnd
+                                        activeNote = preset.note.takeIf { it.isNotBlank() }
+                                    }
+                                },
+                                label = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(preset.label, maxLines = 1)
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = strings.deletePresetDesc(preset.label),
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable {
+                                                    state.accountId?.let { accId ->
+                                                        if (viewModel.deletePreset(accId, preset.id)) {
+                                                            if (isSelected) {
+                                                                activeAmount = null
+                                                                activeNote = null
+                                                            }
+                                                            onPresetsChanged()
+                                                        }
+                                                    }
+                                                }
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                val content = effectiveContent
                 if (!state.found || content == null) {
                     Text(
                         text = state.errorMessage ?: strings.qrCannotDisplay,
@@ -297,8 +420,38 @@ private fun QrViewerPopup(
                         )
                     }
 
+                    val amountText = activeAmount?.let { BillSplitter.formatVnd(it) }
+                    if (amountText != null || !activeNote.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (amountText != null) {
+                                    Text(
+                                        text = amountText,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                if (!activeNote.isNullOrBlank()) {
+                                    Text(
+                                        text = activeNote!!,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     if (state.accountHolder.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = state.accountHolder.uppercase(),
                             style = MaterialTheme.typography.titleMedium,
@@ -315,31 +468,33 @@ private fun QrViewerPopup(
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
                                 onClick = { onCopyAccount(state.accountNumber) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.size(6.dp))
-                                Text(strings.copyAccountBtn, maxLines = 1)
+                                Text(strings.copyAccountBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (state.isEditableManual && state.accountId != null) {
                                 OutlinedButton(
-                                    onClick = { onEditAccount(state.accountId) }
+                                    onClick = { onEditAccount(state.accountId) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.size(6.dp))
                                     Text(strings.editBtn, maxLines = 1)
@@ -347,9 +502,87 @@ private fun QrViewerPopup(
                             }
                         }
                     }
+
+                    if (bitmap != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val card = QrCardExportHelper.renderCardBitmap(
+                                        qrBitmap = bitmap,
+                                        bankLogo = bankLogo,
+                                        title = state.title,
+                                        bankName = displayBank,
+                                        accountNumber = state.accountNumber,
+                                        accountHolder = state.accountHolder,
+                                        amountText = amountText,
+                                        noteText = activeNote
+                                    )
+                                    val ok = QrCardExportHelper.shareCard(
+                                        context = context,
+                                        bitmap = card,
+                                        fileNamePrefix = state.title,
+                                        chooserTitle = strings.shareQrBtn
+                                    )
+                                    card.recycle()
+                                    if (!ok) {
+                                        Toast.makeText(context, strings.qrExportErrorMsg, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(strings.shareQrBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val card = QrCardExportHelper.renderCardBitmap(
+                                        qrBitmap = bitmap,
+                                        bankLogo = bankLogo,
+                                        title = state.title,
+                                        bankName = displayBank,
+                                        accountNumber = state.accountNumber,
+                                        accountHolder = state.accountHolder,
+                                        amountText = amountText,
+                                        noteText = activeNote
+                                    )
+                                    val ok = QrCardExportHelper.saveToGallery(
+                                        context = context,
+                                        bitmap = card,
+                                        fileNamePrefix = state.title
+                                    )
+                                    card.recycle()
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) strings.qrImageSavedMsg else strings.qrExportErrorMsg,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(strings.saveQrImageBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Button(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth()
@@ -359,4 +592,206 @@ private fun QrViewerPopup(
             }
         }
     }
+
+    if (showDynamicDialog) {
+        DynamicQrDialog(
+            initialAmount = activeAmount,
+            initialNote = activeNote.orEmpty(),
+            onSavePreset = { label, amount, note ->
+                val accId = state.accountId ?: return@DynamicQrDialog
+                if (viewModel.savePreset(accId, label, amount, note) != null) {
+                    Toast.makeText(context, strings.presetSavedMsg, Toast.LENGTH_SHORT).show()
+                    onPresetsChanged()
+                }
+            },
+            onApply = { amount, note ->
+                activeAmount = amount
+                activeNote = note?.takeIf { it.isNotBlank() }
+                showDynamicDialog = false
+            },
+            onReset = {
+                activeAmount = null
+                activeNote = null
+                showDynamicDialog = false
+            },
+            onDismiss = { showDynamicDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun DynamicQrDialog(
+    initialAmount: Long?,
+    initialNote: String,
+    onSavePreset: (label: String, amountVnd: Long, note: String) -> Unit,
+    onApply: (amountVnd: Long?, note: String?) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    var amountInput by remember { mutableStateOf(initialAmount?.toString().orEmpty()) }
+    var peopleCount by remember { mutableIntStateOf(1) }
+    var roundUpThousand by remember { mutableStateOf(true) }
+    var noteInput by remember { mutableStateOf(initialNote) }
+    var presetLabel by remember { mutableStateOf("") }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    val parsedTotal = BillSplitter.parseAmount(amountInput)
+    val computedAmount = parsedTotal?.let {
+        if (peopleCount > 1) BillSplitter.split(it, peopleCount, roundUpThousand) else it
+    }
+    val normalizedNote = remember(noteInput) { VietQrEncoder.normalizeTransferNote(noteInput) }
+    val quickAmounts = listOf(50_000L to "50k", 100_000L to "100k", 200_000L to "200k", 500_000L to "500k")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.dynamicQrDialogTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = {
+                        amountInput = it.filter { ch -> ch.isDigit() }.take(11)
+                        validationError = null
+                    },
+                    label = { Text(strings.amountInputLabel) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    isError = validationError != null,
+                    supportingText = validationError?.let { msg -> { Text(msg) } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quickAmounts.forEach { (value, label) ->
+                        FilterChip(
+                            selected = parsedTotal == value,
+                            onClick = {
+                                amountInput = value.toString()
+                                validationError = null
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+
+                // Bill split controls
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.billSplitPeopleLabel, style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { if (peopleCount > 1) peopleCount-- },
+                            enabled = peopleCount > 1
+                        ) {
+                            Icon(Icons.Default.Remove, contentDescription = "-")
+                        }
+                        Text(
+                            text = peopleCount.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        IconButton(onClick = { if (peopleCount < 50) peopleCount++ }) {
+                            Icon(Icons.Default.Add, contentDescription = "+")
+                        }
+                    }
+                }
+
+                if (peopleCount > 1) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { roundUpThousand = !roundUpThousand },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = roundUpThousand,
+                            onCheckedChange = { roundUpThousand = it }
+                        )
+                        Text(strings.roundUpThousandLabel, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (computedAmount != null) {
+                        Text(
+                            text = strings.perPersonResultLabel(BillSplitter.formatVnd(computedAmount)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = noteInput,
+                    onValueChange = { noteInput = it.take(80) },
+                    label = { Text(strings.transferNoteLabel) },
+                    singleLine = true,
+                    supportingText = if (normalizedNote.isNotBlank()) {
+                        { Text(strings.normalizedNotePreview(normalizedNote)) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Optional save preset
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = presetLabel,
+                        onValueChange = { presetLabel = it.take(24) },
+                        label = { Text(strings.presetNameLabel) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        enabled = computedAmount != null && computedAmount > 0L,
+                        onClick = {
+                            computedAmount?.let { onSavePreset(presetLabel, it, normalizedNote) }
+                            presetLabel = ""
+                        }
+                    ) {
+                        Text(strings.savePresetBtn)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (amountInput.isNotBlank() && computedAmount == null) {
+                        validationError = strings.invalidAmountHint
+                    } else if (computedAmount == null && normalizedNote.isBlank()) {
+                        onReset()
+                    } else {
+                        onApply(computedAmount, normalizedNote)
+                    }
+                }
+            ) {
+                Text(strings.generateDynamicQrBtn)
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onReset) {
+                    Text(strings.resetStaticQrChipLabel)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(strings.cancelAction)
+                }
+            }
+        }
+    )
 }
