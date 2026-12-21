@@ -7,9 +7,14 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import android.os.Build
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.R
 import com.toanbb.bankqrwidget.data.BankCatalog
@@ -126,18 +131,35 @@ object WidgetRenderer {
 
             if (sanitized.showQrBadge) {
                 views.setViewVisibility(ids.badgeId, View.VISIBLE)
+                val iconSizeDp = sanitized.iconSizeDp
+                val iconPx = dpToPx(context, iconSizeDp)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    views.setViewLayoutWidth(ids.badgeId, iconSizeDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(ids.badgeId, iconSizeDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                }
                 val bankLogo = logoLoader?.loadLogoForAccount(slot.account)
                 if (bankLogo != null) {
-                    views.setImageViewBitmap(ids.badgeId, bankLogo)
+                    val scaledLogo = Bitmap.createScaledBitmap(bankLogo, iconPx, iconPx, true).apply {
+                        density = context.resources.displayMetrics.densityDpi
+                    }
+                    views.setImageViewBitmap(ids.badgeId, scaledLogo)
                     views.setInt(ids.badgeId, "setColorFilter", 0)
                 } else {
-                    views.setImageViewResource(ids.badgeId, R.drawable.ic_qr_badge)
                     val badgeColor = if (slot.isAssigned) {
                         (slot.account?.accentColorHex ?: sanitized.accentColor).toInt()
                     } else {
                         WidgetConfigResolver.applyAlpha(sanitized.textColor, 0.35f)
                     }
-                    views.setInt(ids.badgeId, "setColorFilter", badgeColor)
+                    val badgeBitmap = renderVectorBadgeBitmap(context, iconPx, badgeColor)?.apply {
+                        density = context.resources.displayMetrics.densityDpi
+                    }
+                    if (badgeBitmap != null) {
+                        views.setImageViewBitmap(ids.badgeId, badgeBitmap)
+                        views.setInt(ids.badgeId, "setColorFilter", 0)
+                    } else {
+                        views.setImageViewResource(ids.badgeId, R.drawable.ic_qr_badge)
+                        views.setInt(ids.badgeId, "setColorFilter", badgeColor)
+                    }
                 }
             } else {
                 views.setViewVisibility(ids.badgeId, View.GONE)
@@ -175,6 +197,21 @@ object WidgetRenderer {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private fun dpToPx(context: Context, dp: Int): Int {
+        val density = context.resources.displayMetrics.density
+        return (dp * density).toInt().coerceAtLeast(1)
+    }
+
+    private fun renderVectorBadgeBitmap(context: Context, sizePx: Int, tintColor: Int): Bitmap? {
+        val drawable = ContextCompat.getDrawable(context, R.drawable.ic_qr_badge)?.mutate() ?: return null
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, sizePx, sizePx)
+        drawable.colorFilter = PorterDuffColorFilter(tintColor, PorterDuff.Mode.SRC_IN)
+        drawable.draw(canvas)
+        return bitmap
     }
 
     private fun createRoundedBitmap(

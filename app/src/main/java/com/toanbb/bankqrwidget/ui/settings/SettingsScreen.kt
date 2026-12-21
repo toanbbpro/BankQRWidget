@@ -102,6 +102,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.BuildConfig
 import com.toanbb.bankqrwidget.QrWidgetApp
@@ -999,28 +1000,49 @@ private fun AccountQuickActionsBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilledTonalButton(
-            onClick = onScanQr,
-            modifier = Modifier.weight(1f)
+            onClick = onAddManual,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
         ) {
-            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.size(6.dp))
-            Text(scanLabel, maxLines = 1)
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = manualLabel,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         FilledTonalButton(
             onClick = onImportImage,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
         ) {
-            Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.size(6.dp))
-            Text(importLabel, maxLines = 1)
+            Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = importLabel,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Button(
-            onClick = onAddManual,
-            modifier = Modifier.weight(1f)
+            onClick = onScanQr,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.size(6.dp))
-            Text(manualLabel, maxLines = 1)
+            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = scanLabel,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

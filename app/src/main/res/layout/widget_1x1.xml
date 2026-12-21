@@ -37,8 +37,10 @@
 
             <ImageView
                 android:id="@+id/slot_0_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:adjustViewBounds="true"
+                android:scaleType="fitCenter"
                 android:src="@drawable/ic_qr_badge" />
 
             <TextView

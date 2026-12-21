@@ -78,8 +78,13 @@ data class WidgetConfig(
     val cornerRadiusDp: Int = 20,
     val showBankName: Boolean = true,
     val showQrBadge: Boolean = true,
+    val iconSizeDp: Int = DEFAULT_ICON_SIZE_DP,
     val slots: List<WidgetSlot> = List(size.slotCount) { WidgetSlot(slotIndex = it) }
-)
+) {
+    companion object {
+        const val DEFAULT_ICON_SIZE_DP = 20
+    }
+}
 
 @Serializable
 enum class AppThemeMode {

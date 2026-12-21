@@ -18,6 +18,9 @@ object WidgetConfigResolver {
     const val MAX_ALPHA = 1.0f
     const val MIN_CORNER_RADIUS_DP = 0
     const val MAX_CORNER_RADIUS_DP = 50
+    const val MIN_ICON_SIZE_DP = 12
+    const val MAX_ICON_SIZE_DP = 56
+    const val DEFAULT_ICON_SIZE_DP = WidgetConfig.DEFAULT_ICON_SIZE_DP
 
     fun sanitize(config: WidgetConfig): WidgetConfig {
         val normalizedSlots = List(config.size.slotCount) { index ->
@@ -30,6 +33,7 @@ object WidgetConfigResolver {
             name = config.name.trim().ifEmpty { "BankQR" },
             backgroundAlpha = config.backgroundAlpha.coerceIn(MIN_ALPHA, MAX_ALPHA),
             cornerRadiusDp = config.cornerRadiusDp.coerceIn(MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP),
+            iconSizeDp = config.iconSizeDp.coerceIn(MIN_ICON_SIZE_DP, MAX_ICON_SIZE_DP),
             slots = normalizedSlots
         )
     }

@@ -52,9 +52,11 @@
 
                 <ImageView
                     android:id="@+id/slot_0_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
+                    android:adjustViewBounds="true"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_qr_badge" />
 
                 <LinearLayout
@@ -106,9 +108,11 @@
 
                 <ImageView
                     android:id="@+id/slot_1_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
+                    android:adjustViewBounds="true"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_qr_badge" />
 
                 <LinearLayout

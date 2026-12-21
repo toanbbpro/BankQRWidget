@@ -203,6 +203,17 @@ fun WidgetEditorScreen(
                 )
             }
 
+            if (config.showQrBadge) {
+                Column {
+                    Text(strings.iconSizeLabel(config.iconSizeDp))
+                    Slider(
+                        value = config.iconSizeDp.toFloat(),
+                        onValueChange = { config = config.copy(iconSizeDp = it.toInt()) },
+                        valueRange = WidgetConfigResolver.MIN_ICON_SIZE_DP.toFloat()..WidgetConfigResolver.MAX_ICON_SIZE_DP.toFloat()
+                    )
+                }
+            }
+
             Text(
                 text = strings.widgetAccountsHeader(config.size.slotCount),
                 style = MaterialTheme.typography.titleMedium,
@@ -373,7 +384,7 @@ private fun WidgetLivePreview(
         Column(
             modifier = Modifier
                 .then(
-                    if (config.size == WidgetSize.SIZE_1X1) Modifier.size(116.dp) else Modifier.fillMaxWidth()
+                    if (config.size == WidgetSize.SIZE_1X1) Modifier.size(124.dp) else Modifier.fillMaxWidth()
                 )
                 .clip(previewShape)
                 .background(bgColor)
@@ -443,7 +454,7 @@ private fun PreviewSlot(
                     bitmap = logoBitmap.asImageBitmap(),
                     contentDescription = null,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(config.iconSizeDp.dp)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
@@ -452,7 +463,7 @@ private fun PreviewSlot(
                     imageVector = Icons.Default.QrCode2,
                     contentDescription = null,
                     tint = Color(slot.account?.accentColorHex ?: config.accentColor),
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(config.iconSizeDp.dp)
                 )
             }
         }

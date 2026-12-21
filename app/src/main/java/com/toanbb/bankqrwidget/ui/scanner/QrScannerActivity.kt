@@ -15,13 +15,11 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -86,6 +84,10 @@ import com.toanbb.bankqrwidget.ui.theme.BankQrWidgetTheme
 import kotlinx.coroutines.delay
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.random.Random
 
 private data class DetectedQrFrame(
     val payload: String,
@@ -93,6 +95,15 @@ private data class DetectedQrFrame(
     val imageWidth: Int,
     val imageHeight: Int,
     val rotationDegrees: Int
+)
+
+private data class QrSparkleDot(
+    val offsetXFraction: Float,
+    val offsetYFraction: Float,
+    val delayFraction: Float,
+    val durationFraction: Float,
+    val maxRadiusDp: Float,
+    val showGlint: Boolean
 )
 
 class QrScannerActivity : ComponentActivity() {
@@ -161,22 +172,32 @@ private fun QrScannerScreen(
         )
     }
 
-    val dotPopScale = remember { Animatable(0f) }
-    val rippleProgress = remember { Animatable(0f) }
+    val sparkleProgress = remember { Animatable(0f) }
+    val sparkles = remember(detectedFrame) {
+        if (detectedFrame == null) {
+            emptyList()
+        } else {
+            val random = Random(detectedFrame.hashCode())
+            List(26) { index ->
+                QrSparkleDot(
+                    offsetXFraction = (random.nextFloat() * 2f - 1f) * 1.05f,
+                    offsetYFraction = (random.nextFloat() * 2f - 1f) * 1.05f,
+                    delayFraction = random.nextFloat() * 0.45f,
+                    durationFraction = 0.35f + random.nextFloat() * 0.25f,
+                    maxRadiusDp = 1.6f + random.nextFloat() * 2.4f,
+                    showGlint = index % 3 == 0
+                )
+            }
+        }
+    }
 
     LaunchedEffect(detectedFrame) {
         val frame = detectedFrame ?: return@LaunchedEffect
-        dotPopScale.snapTo(0.25f)
-        rippleProgress.snapTo(0f)
-        dotPopScale.animateTo(
+        sparkleProgress.snapTo(0f)
+        sparkleProgress.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f)
+            animationSpec = tween(durationMillis = 680, easing = LinearEasing)
         )
-        rippleProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
-        )
-        delay(120)
         onQrScanned(frame.payload)
     }
 
@@ -285,52 +306,78 @@ private fun QrScannerScreen(
                     )
                 }
 
-                // 5. Floating glowing dots locked onto detected QR coordinates
+                // 5. Tiny bright-white random sparkling dots clinging to the detected QR area
                 mappedDetection?.let { detection ->
                     val centerOffset = Offset(
                         x = detection.center.x * size.width,
                         y = detection.center.y * size.height
                     )
+                    val maxCornerDist = detection.cornerDots.maxOfOrNull { pt ->
+                        hypot(
+                            (pt.x * size.width - centerOffset.x).toDouble(),
+                            (pt.y * size.height - centerOffset.y).toDouble()
+                        ).toFloat()
+                    } ?: 88.dp.toPx()
+                    val qrExtentPx = maxCornerDist.coerceIn(58.dp.toPx(), 132.dp.toPx())
+                    val timeline = sparkleProgress.value
 
-                    // Expanding outer pulse ring
-                    val rippleRadius = (20.dp.toPx() + 34.dp.toPx() * rippleProgress.value) * dotPopScale.value
-                    drawCircle(
-                        color = Color(0xFF22C55E).copy(alpha = (1f - rippleProgress.value) * 0.65f),
-                        radius = rippleRadius,
-                        center = centerOffset
-                    )
-
-                    // Corner anchor dots on QR finder patterns
+                    // Subtle small white finder-corner dots
+                    val cornerAlpha = sin((timeline.coerceIn(0f, 1f)) * PI).toFloat().coerceIn(0f, 1f)
                     detection.cornerDots.forEach { pt ->
                         val pOffset = Offset(pt.x * size.width, pt.y * size.height)
                         drawCircle(
-                            color = Color.White,
-                            radius = 6.dp.toPx() * dotPopScale.value,
+                            color = Color.White.copy(alpha = cornerAlpha * 0.35f),
+                            radius = 6.dp.toPx(),
                             center = pOffset
                         )
                         drawCircle(
-                            color = Color(0xFF22C55E),
-                            radius = 4.dp.toPx() * dotPopScale.value,
+                            color = Color.White.copy(alpha = cornerAlpha * 0.95f),
+                            radius = 2.6.dp.toPx(),
                             center = pOffset
                         )
                     }
 
-                    // Primary floating dot locked at QR center
-                    drawCircle(
-                        color = Color(0xFF22C55E).copy(alpha = 0.35f),
-                        radius = 24.dp.toPx() * dotPopScale.value,
-                        center = centerOffset
-                    )
-                    drawCircle(
-                        color = Color.White,
-                        radius = 14.dp.toPx() * dotPopScale.value,
-                        center = centerOffset
-                    )
-                    drawCircle(
-                        color = Color(0xFF22C55E),
-                        radius = 10.dp.toPx() * dotPopScale.value,
-                        center = centerOffset
-                    )
+                    // Many small bright-white sparkles popping at random timings & offsets over QR
+                    sparkles.forEach { dot ->
+                        val localT = ((timeline - dot.delayFraction) / dot.durationFraction)
+                            .coerceIn(0f, 1f)
+                        if (localT > 0f && localT < 1f) {
+                            val intensity = sin(localT * PI).toFloat().coerceIn(0f, 1f)
+                            val dotCenter = Offset(
+                                x = centerOffset.x + dot.offsetXFraction * qrExtentPx,
+                                y = centerOffset.y + dot.offsetYFraction * qrExtentPx
+                            )
+                            val coreRadius = dot.maxRadiusDp.dp.toPx() * (0.45f + 0.55f * intensity)
+                            drawCircle(
+                                color = Color.White.copy(alpha = intensity * 0.26f),
+                                radius = coreRadius * 2.5f,
+                                center = dotCenter
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = intensity),
+                                radius = coreRadius,
+                                center = dotCenter
+                            )
+                            if (dot.showGlint) {
+                                val arm = coreRadius * 2.3f
+                                val stroke = 1.dp.toPx()
+                                drawLine(
+                                    color = Color.White.copy(alpha = intensity * 0.85f),
+                                    start = Offset(dotCenter.x - arm, dotCenter.y),
+                                    end = Offset(dotCenter.x + arm, dotCenter.y),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = Color.White.copy(alpha = intensity * 0.85f),
+                                    start = Offset(dotCenter.x, dotCenter.y - arm),
+                                    end = Offset(dotCenter.x, dotCenter.y + arm),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

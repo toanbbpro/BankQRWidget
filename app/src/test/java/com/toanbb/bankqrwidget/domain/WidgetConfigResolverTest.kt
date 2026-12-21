@@ -20,6 +20,7 @@ class WidgetConfigResolverTest {
             name = "   ",
             backgroundAlpha = -0.1f,
             cornerRadiusDp = 99,
+            iconSizeDp = 120,
             slots = listOf(WidgetSlot(slotIndex = 0, accountId = "a1", customLabel = "  Custom  "))
         )
 
@@ -28,8 +29,12 @@ class WidgetConfigResolverTest {
         assertEquals(WidgetConfigResolver.MIN_ALPHA, sanitized.backgroundAlpha, 0.001f)
         assertEquals(WidgetConfigResolver.MAX_CORNER_RADIUS_DP, sanitized.cornerRadiusDp)
         assertEquals(50, sanitized.cornerRadiusDp)
+        assertEquals(WidgetConfigResolver.MAX_ICON_SIZE_DP, sanitized.iconSizeDp)
         assertEquals(4, sanitized.slots.size)
         assertEquals("Custom", sanitized.slots[0].customLabel)
+
+        val tooSmallIcon = WidgetConfigResolver.sanitize(raw.copy(iconSizeDp = 2))
+        assertEquals(WidgetConfigResolver.MIN_ICON_SIZE_DP, tooSmallIcon.iconSizeDp)
     }
 
     @Test
