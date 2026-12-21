@@ -14,8 +14,17 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,13 +50,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -55,11 +75,25 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.toanbb.bankqrwidget.QrWidgetApp
+import com.toanbb.bankqrwidget.domain.model.AppLanguage
+import com.toanbb.bankqrwidget.domain.model.AppThemeMode
+import com.toanbb.bankqrwidget.domain.qr.MappedQrDetection
+import com.toanbb.bankqrwidget.domain.qr.NormalizedPoint
+import com.toanbb.bankqrwidget.domain.qr.QrPointMapper
 import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
 import com.toanbb.bankqrwidget.ui.theme.BankQrTokens
 import com.toanbb.bankqrwidget.ui.theme.BankQrWidgetTheme
+import kotlinx.coroutines.delay
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+
+private data class DetectedQrFrame(
+    val payload: String,
+    val rawPoints: List<Pair<Float, Float>>,
+    val imageWidth: Int,
+    val imageHeight: Int,
+    val rotationDegrees: Int
+)
 
 class QrScannerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,8 +103,8 @@ class QrScannerActivity : ComponentActivity() {
 
         setContent {
             BankQrWidgetTheme(
-                themeMode = settings?.themeMode ?: com.toanbb.bankqrwidget.domain.model.AppThemeMode.SYSTEM,
-                language = settings?.language ?: com.toanbb.bankqrwidget.domain.model.AppLanguage.SYSTEM,
+                themeMode = settings?.themeMode ?: AppThemeMode.SYSTEM,
+                language = settings?.language ?: AppLanguage.SYSTEM,
                 syncSystemBars = false
             ) {
                 QrScannerScreen(
@@ -109,6 +143,43 @@ private fun QrScannerScreen(
         )
     }
 
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    var detectedFrame by remember { mutableStateOf<DetectedQrFrame?>(null) }
+
+    val mappedDetection: MappedQrDetection? = remember(detectedFrame, viewSize) {
+        val frame = detectedFrame ?: return@remember null
+        QrPointMapper.mapPoints(
+            rawPoints = frame.rawPoints,
+            imageWidth = frame.imageWidth,
+            imageHeight = frame.imageHeight,
+            rotationDegrees = frame.rotationDegrees,
+            viewWidth = viewSize.width.toFloat(),
+            viewHeight = viewSize.height.toFloat()
+        ) ?: MappedQrDetection(
+            center = NormalizedPoint(0.5f, 0.5f),
+            cornerDots = emptyList()
+        )
+    }
+
+    val dotPopScale = remember { Animatable(0f) }
+    val rippleProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(detectedFrame) {
+        val frame = detectedFrame ?: return@LaunchedEffect
+        dotPopScale.snapTo(0.25f)
+        rippleProgress.snapTo(0f)
+        dotPopScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f)
+        )
+        rippleProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+        )
+        delay(120)
+        onQrScanned(frame.payload)
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -121,20 +192,147 @@ private fun QrScannerScreen(
         }
     }
 
+    val infiniteTransition = rememberInfiniteTransition(label = "scan_line")
+    val scanLineProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scan_line_y"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .onSizeChanged { viewSize = it }
     ) {
         if (hasPermission) {
-            CameraQrPreview(onQrScanned = onQrScanned)
-
-            Box(
-                modifier = Modifier
-                    .size(250.dp)
-                    .align(Alignment.Center)
-                    .border(3.dp, BankQrTokens.ScannerFrame, RoundedCornerShape(20.dp))
+            CameraQrPreview(
+                onQrDetected = { frame ->
+                    if (detectedFrame == null) {
+                        detectedFrame = frame
+                    }
+                }
             )
+
+            // Dimmed outer scrim + clear scan cutout + animated brackets + floating QR lock dot
+            val frameColor = if (detectedFrame != null) Color(0xFF22C55E) else BankQrTokens.ScannerFrame
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            ) {
+                val boxSize = 260.dp.toPx().coerceAtMost(size.minDimension * 0.76f)
+                val left = (size.width - boxSize) / 2f
+                val top = (size.height - boxSize) / 2f
+                val cornerRadius = 24.dp.toPx()
+
+                // 1. Dark dimmed mask outside the scan frame
+                drawRect(color = Color.Black.copy(alpha = 0.68f))
+
+                // 2. Transparent cutout window for the scan area
+                drawRoundRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(left, top),
+                    size = Size(boxSize, boxSize),
+                    cornerRadius = CornerRadius(cornerRadius, cornerRadius),
+                    blendMode = BlendMode.Clear
+                )
+
+                // 3. Crisp corner brackets around cutout
+                val strokeW = 4.dp.toPx()
+                val bracketLen = 30.dp.toPx()
+                val right = left + boxSize
+                val bottom = top + boxSize
+
+                // Top-left
+                drawLine(frameColor, Offset(left, top + cornerRadius), Offset(left, top + cornerRadius + bracketLen), strokeW, StrokeCap.Round)
+                drawLine(frameColor, Offset(left + cornerRadius, top), Offset(left + cornerRadius + bracketLen, top), strokeW, StrokeCap.Round)
+                drawArc(frameColor, 180f, 90f, false, Offset(left, top), Size(cornerRadius * 2, cornerRadius * 2), style = Stroke(strokeW, cap = StrokeCap.Round))
+
+                // Top-right
+                drawLine(frameColor, Offset(right - cornerRadius - bracketLen, top), Offset(right - cornerRadius, top), strokeW, StrokeCap.Round)
+                drawLine(frameColor, Offset(right, top + cornerRadius), Offset(right, top + cornerRadius + bracketLen), strokeW, StrokeCap.Round)
+                drawArc(frameColor, 270f, 90f, false, Offset(right - cornerRadius * 2, top), Size(cornerRadius * 2, cornerRadius * 2), style = Stroke(strokeW, cap = StrokeCap.Round))
+
+                // Bottom-left
+                drawLine(frameColor, Offset(left, bottom - cornerRadius - bracketLen), Offset(left, bottom - cornerRadius), strokeW, StrokeCap.Round)
+                drawLine(frameColor, Offset(left + cornerRadius, bottom), Offset(left + cornerRadius + bracketLen, bottom), strokeW, StrokeCap.Round)
+                drawArc(frameColor, 90f, 90f, false, Offset(left, bottom - cornerRadius * 2), Size(cornerRadius * 2, cornerRadius * 2), style = Stroke(strokeW, cap = StrokeCap.Round))
+
+                // Bottom-right
+                drawLine(frameColor, Offset(right - cornerRadius - bracketLen, bottom), Offset(right - cornerRadius, bottom), strokeW, StrokeCap.Round)
+                drawLine(frameColor, Offset(right, bottom - cornerRadius - bracketLen), Offset(right, bottom - cornerRadius), strokeW, StrokeCap.Round)
+                drawArc(frameColor, 0f, 90f, false, Offset(right - cornerRadius * 2, bottom - cornerRadius * 2), Size(cornerRadius * 2, cornerRadius * 2), style = Stroke(strokeW, cap = StrokeCap.Round))
+
+                // 4. Gentle scan line while searching
+                if (detectedFrame == null) {
+                    val linePad = 18.dp.toPx()
+                    val lineY = top + linePad + (boxSize - linePad * 2) * scanLineProgress
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, frameColor.copy(alpha = 0.9f), Color.Transparent),
+                            startX = left + linePad,
+                            endX = right - linePad
+                        ),
+                        start = Offset(left + linePad, lineY),
+                        end = Offset(right - linePad, lineY),
+                        strokeWidth = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // 5. Floating glowing dots locked onto detected QR coordinates
+                mappedDetection?.let { detection ->
+                    val centerOffset = Offset(
+                        x = detection.center.x * size.width,
+                        y = detection.center.y * size.height
+                    )
+
+                    // Expanding outer pulse ring
+                    val rippleRadius = (20.dp.toPx() + 34.dp.toPx() * rippleProgress.value) * dotPopScale.value
+                    drawCircle(
+                        color = Color(0xFF22C55E).copy(alpha = (1f - rippleProgress.value) * 0.65f),
+                        radius = rippleRadius,
+                        center = centerOffset
+                    )
+
+                    // Corner anchor dots on QR finder patterns
+                    detection.cornerDots.forEach { pt ->
+                        val pOffset = Offset(pt.x * size.width, pt.y * size.height)
+                        drawCircle(
+                            color = Color.White,
+                            radius = 6.dp.toPx() * dotPopScale.value,
+                            center = pOffset
+                        )
+                        drawCircle(
+                            color = Color(0xFF22C55E),
+                            radius = 4.dp.toPx() * dotPopScale.value,
+                            center = pOffset
+                        )
+                    }
+
+                    // Primary floating dot locked at QR center
+                    drawCircle(
+                        color = Color(0xFF22C55E).copy(alpha = 0.35f),
+                        radius = 24.dp.toPx() * dotPopScale.value,
+                        center = centerOffset
+                    )
+                    drawCircle(
+                        color = Color.White,
+                        radius = 14.dp.toPx() * dotPopScale.value,
+                        center = centerOffset
+                    )
+                    drawCircle(
+                        color = Color(0xFF22C55E),
+                        radius = 10.dp.toPx() * dotPopScale.value,
+                        center = centerOffset
+                    )
+                }
+            }
 
             Text(
                 text = strings.scannerHint,
@@ -190,13 +388,17 @@ private fun QrScannerScreen(
 }
 
 @Composable
-private fun CameraQrPreview(onQrScanned: (String) -> Unit) {
+private fun CameraQrPreview(onQrDetected: (DetectedQrFrame) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val delivered = remember { AtomicBoolean(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
 
-    val previewView = remember { PreviewView(context) }
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
 
     DisposableEffect(Unit) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
@@ -212,9 +414,9 @@ private fun CameraQrPreview(onQrScanned: (String) -> Unit) {
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
                 .also { imageAnalysis ->
-                    imageAnalysis.setAnalyzer(executor, QrImageAnalyzer { payload ->
+                    imageAnalysis.setAnalyzer(executor, QrImageAnalyzer { frame ->
                         if (delivered.compareAndSet(false, true)) {
-                            mainExecutor.execute { onQrScanned(payload) }
+                            mainExecutor.execute { onQrDetected(frame) }
                         }
                     })
                 }
@@ -245,7 +447,7 @@ private fun CameraQrPreview(onQrScanned: (String) -> Unit) {
 }
 
 private class QrImageAnalyzer(
-    private val onResult: (String) -> Unit
+    private val onResult: (DetectedQrFrame) -> Unit
 ) : ImageAnalysis.Analyzer {
     private val reader = MultiFormatReader().apply {
         setHints(
@@ -274,9 +476,22 @@ private class QrImageAnalyzer(
                 false
             )
             val bitmap = BinaryBitmap(HybridBinarizer(source))
-            val text = reader.decodeWithState(bitmap).text
+            val result = reader.decodeWithState(bitmap)
+            val text = result.text
             if (!text.isNullOrBlank()) {
-                onResult(text)
+                val points = result.resultPoints
+                    ?.filterNotNull()
+                    ?.map { it.x to it.y }
+                    ?: emptyList()
+                onResult(
+                    DetectedQrFrame(
+                        payload = text,
+                        rawPoints = points,
+                        imageWidth = image.width,
+                        imageHeight = image.height,
+                        rotationDegrees = image.imageInfo.rotationDegrees
+                    )
+                )
             }
         } catch (_: Exception) {
             // Frame did not contain a readable QR code
