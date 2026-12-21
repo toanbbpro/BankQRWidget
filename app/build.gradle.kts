@@ -17,8 +17,8 @@ android {
         applicationId = "com.toanbb.bankqrwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 4
-        versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.1"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 5
+        versionName = (project.findProperty("appVersionName") as String?) ?: "0.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
