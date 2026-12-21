@@ -68,7 +68,12 @@ class QrViewerActivity : ComponentActivity() {
         val viewModel = QrViewerViewModel(app.repository)
         val accountId = intent.getStringExtra(EXTRA_ACCOUNT_ID)
         val overrideLabel = intent.getStringExtra(EXTRA_OVERRIDE_LABEL)
+        val fromWidget = intent.getBooleanExtra(EXTRA_FROM_WIDGET, false)
         val state = viewModel.loadAccount(accountId, overrideLabel)
+
+        val closePopup: () -> Unit = {
+            if (fromWidget) finishAndRemoveTask() else finish()
+        }
 
         if (state.autoMaxBrightness) {
             window.attributes = window.attributes.apply {
@@ -101,9 +106,9 @@ class QrViewerActivity : ComponentActivity() {
                             putExtra(MainActivity.EXTRA_EDIT_ACCOUNT_ID, id)
                         }
                         startActivity(editIntent)
-                        finish()
+                        closePopup()
                     },
-                    onDismiss = { finish() }
+                    onDismiss = closePopup
                 )
             }
         }
@@ -118,6 +123,7 @@ class QrViewerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ACCOUNT_ID = "extra_account_id"
         const val EXTRA_OVERRIDE_LABEL = "extra_override_label"
+        const val EXTRA_FROM_WIDGET = "extra_from_widget"
     }
 }
 

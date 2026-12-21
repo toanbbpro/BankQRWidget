@@ -166,7 +166,7 @@ fun WidgetEditorScreen(
                 Slider(
                     value = config.backgroundAlpha,
                     onValueChange = { config = config.copy(backgroundAlpha = it) },
-                    valueRange = 0.2f..1f
+                    valueRange = 0f..1f
                 )
             }
 
@@ -175,7 +175,7 @@ fun WidgetEditorScreen(
                 Slider(
                     value = config.cornerRadiusDp.toFloat(),
                     onValueChange = { config = config.copy(cornerRadiusDp = it.toInt()) },
-                    valueRange = 0f..32f
+                    valueRange = 0f..50f
                 )
             }
 
@@ -358,17 +358,28 @@ private fun WidgetLivePreview(
         bankShortNameLookup = { bin -> BankCatalog.findByBin(bin)?.shortName }
     )
     val bgColor = Color(WidgetConfigResolver.applyAlpha(config.backgroundColor, config.backgroundAlpha))
-    val slotBg = Color(config.slotColor)
+    val slotBg = Color(WidgetConfigResolver.applyAlpha(config.slotColor, (config.backgroundAlpha * 0.92f).coerceIn(0f, 1f)))
     val textColor = Color(config.textColor)
+    val previewShape = if (config.size == WidgetSize.SIZE_1X1) {
+        RoundedCornerShape(percent = config.cornerRadiusDp.coerceIn(0, 50))
+    } else {
+        RoundedCornerShape(config.cornerRadiusDp.dp)
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(config.cornerRadiusDp.dp))
-            .background(bgColor)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
+        Column(
+            modifier = Modifier
+                .then(
+                    if (config.size == WidgetSize.SIZE_1X1) Modifier.size(116.dp) else Modifier.fillMaxWidth()
+                )
+                .clip(previewShape)
+                .background(bgColor)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
         if (config.showHeader && config.size != WidgetSize.SIZE_1X1) {
             Text(
                 text = config.name,
@@ -398,6 +409,7 @@ private fun WidgetLivePreview(
                 }
             }
         }
+        }
     }
 }
 
@@ -413,9 +425,14 @@ private fun PreviewSlot(
     val logoBitmap = remember(slot.account?.id, slot.account?.source) {
         (context.applicationContext as? QrWidgetApp)?.bankLogoLoader?.loadLogoForAccount(slot.account)
     }
+    val slotShape = if (config.size == WidgetSize.SIZE_1X1) {
+        RoundedCornerShape(percent = config.cornerRadiusDp.coerceIn(0, 50))
+    } else {
+        RoundedCornerShape((config.cornerRadiusDp * 0.6f).coerceAtLeast(4f).dp)
+    }
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape((config.cornerRadiusDp * 0.6f).coerceAtLeast(6f).dp))
+            .clip(slotShape)
             .background(slotBg)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally

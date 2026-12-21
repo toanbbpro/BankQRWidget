@@ -47,11 +47,28 @@ object WidgetRenderer {
 
         val views = RemoteViews(context.packageName, layoutRes)
 
+        val (bgW, bgH) = when (sanitized.size) {
+            WidgetSize.SIZE_1X1 -> 240 to 240
+            WidgetSize.SIZE_1X2 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 180 to 360 else 360 to 180
+            WidgetSize.SIZE_1X4 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 180 to 520 else 560 to 160
+            WidgetSize.SIZE_2X2 -> 320 to 320
+        }
+        val (slotW, slotH) = when (sanitized.size) {
+            WidgetSize.SIZE_1X1 -> 220 to 220
+            WidgetSize.SIZE_1X2 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 160 to 160 else 170 to 160
+            WidgetSize.SIZE_1X4 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 160 to 120 else 135 to 140
+            WidgetSize.SIZE_2X2 -> 150 to 145
+        }
+        val radiusFraction = (sanitized.cornerRadiusDp.toFloat() / WidgetConfigResolver.MAX_CORNER_RADIUS_DP.toFloat())
+            .coerceIn(0f, 1f)
+        val bgRadiusPx = radiusFraction * (minOf(bgW, bgH) / 2f)
+        val slotRadiusPx = radiusFraction * (minOf(slotW, slotH) / 2f)
+
         val bgBitmap = createRoundedBitmap(
-            widthPx = 360,
-            heightPx = 220,
+            widthPx = bgW,
+            heightPx = bgH,
             color = WidgetConfigResolver.applyAlpha(sanitized.backgroundColor, sanitized.backgroundAlpha),
-            radiusPx = (sanitized.cornerRadiusDp * 2f).coerceAtLeast(0f)
+            radiusPx = bgRadiusPx
         )
         views.setImageViewBitmap(R.id.widget_bg, bgBitmap)
 
@@ -80,10 +97,13 @@ object WidgetRenderer {
         val slotIds = slotViewIdsFor(sanitized.size)
         val logoLoader = app?.bankLogoLoader
         val slotBgBitmap = createRoundedBitmap(
-            widthPx = 200,
-            heightPx = 120,
-            color = WidgetConfigResolver.applyAlpha(sanitized.slotColor, 0.92f),
-            radiusPx = (sanitized.cornerRadiusDp * 1.1f).coerceAtLeast(8f)
+            widthPx = slotW,
+            heightPx = slotH,
+            color = WidgetConfigResolver.applyAlpha(
+                sanitized.slotColor,
+                (sanitized.backgroundAlpha * 0.92f).coerceIn(0f, 1f)
+            ),
+            radiusPx = slotRadiusPx
         )
 
         resolvedSlots.forEachIndexed { index, slot ->
@@ -138,9 +158,10 @@ object WidgetRenderer {
         val requestCode = config.widgetId * 10 + slot.slotIndex
         val intent = if (slot.account != null) {
             Intent(context, QrViewerActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                 putExtra(QrViewerActivity.EXTRA_ACCOUNT_ID, slot.account.id)
                 putExtra(QrViewerActivity.EXTRA_OVERRIDE_LABEL, slot.label)
+                putExtra(QrViewerActivity.EXTRA_FROM_WIDGET, true)
             }
         } else {
             Intent(context, WidgetConfigActivity::class.java).apply {

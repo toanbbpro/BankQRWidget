@@ -14,10 +14,10 @@ data class ResolvedSlot(
 )
 
 object WidgetConfigResolver {
-    const val MIN_ALPHA = 0.2f
+    const val MIN_ALPHA = 0.0f
     const val MAX_ALPHA = 1.0f
     const val MIN_CORNER_RADIUS_DP = 0
-    const val MAX_CORNER_RADIUS_DP = 32
+    const val MAX_CORNER_RADIUS_DP = 50
 
     fun sanitize(config: WidgetConfig): WidgetConfig {
         val normalizedSlots = List(config.size.slotCount) { index ->

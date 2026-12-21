@@ -18,7 +18,7 @@ class WidgetConfigResolverTest {
             widgetId = 10,
             size = WidgetSize.SIZE_1X4,
             name = "   ",
-            backgroundAlpha = 0.05f,
+            backgroundAlpha = -0.1f,
             cornerRadiusDp = 99,
             slots = listOf(WidgetSlot(slotIndex = 0, accountId = "a1", customLabel = "  Custom  "))
         )
@@ -27,6 +27,7 @@ class WidgetConfigResolverTest {
         assertEquals("BankQR", sanitized.name)
         assertEquals(WidgetConfigResolver.MIN_ALPHA, sanitized.backgroundAlpha, 0.001f)
         assertEquals(WidgetConfigResolver.MAX_CORNER_RADIUS_DP, sanitized.cornerRadiusDp)
+        assertEquals(50, sanitized.cornerRadiusDp)
         assertEquals(4, sanitized.slots.size)
         assertEquals("Custom", sanitized.slots[0].customLabel)
     }
@@ -88,5 +89,8 @@ class WidgetConfigResolverTest {
         val semi = WidgetConfigResolver.applyAlpha(0xFF000000L, 0.5f)
         val alpha = (semi ushr 24) and 0xFF
         assertTrue(alpha in 126..129)
+
+        val transparent = WidgetConfigResolver.applyAlpha(0xFF112233L, 0.0f)
+        assertEquals(0x00112233, transparent)
     }
 }
