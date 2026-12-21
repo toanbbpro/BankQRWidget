@@ -1,25 +1,32 @@
 package com.toanbb.bankqrwidget.ui.settings
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -28,20 +35,33 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,6 +75,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,6 +101,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.BuildConfig
 import com.toanbb.bankqrwidget.QrWidgetApp
@@ -92,6 +114,7 @@ import com.toanbb.bankqrwidget.domain.model.AppThemeMode
 import com.toanbb.bankqrwidget.domain.model.BankAccount
 import com.toanbb.bankqrwidget.domain.model.QrSource
 import com.toanbb.bankqrwidget.domain.model.WidgetConfig
+import com.toanbb.bankqrwidget.domain.qr.VietQrEncoder
 import com.toanbb.bankqrwidget.domain.update.AvailableUpdate
 import com.toanbb.bankqrwidget.domain.update.UpdateCheckResult
 import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
@@ -139,6 +162,8 @@ fun SettingsScreen(
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
     var replayGuideMode by remember { mutableStateOf(false) }
+    var showAppInfoDialog by remember { mutableStateOf(false) }
+    var showSupportDialog by remember { mutableStateOf(false) }
 
     val quickScannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -568,6 +593,16 @@ fun SettingsScreen(
 
                 else -> {
                     val settings = snapshot.settings
+                    val themeOptions = listOf(
+                        AppThemeMode.SYSTEM to strings.themeSystem,
+                        AppThemeMode.LIGHT to strings.themeLight,
+                        AppThemeMode.DARK to strings.themeDark
+                    )
+                    val languageOptions = listOf(
+                        AppLanguage.SYSTEM to strings.langSystem,
+                        AppLanguage.VI to strings.langVietnamese,
+                        AppLanguage.EN to strings.langEnglish
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -575,175 +610,182 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Theme Mode Card
+                        // Single-line Appearance & Language Dropdowns
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(strings.appearanceTitle, style = MaterialTheme.typography.titleMedium)
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    FilterChip(
-                                        selected = settings.themeMode == AppThemeMode.SYSTEM,
-                                        onClick = { viewModel.updateSettings(settings.copy(themeMode = AppThemeMode.SYSTEM)) },
-                                        label = { Text(strings.themeSystem) }
-                                    )
-                                    FilterChip(
-                                        selected = settings.themeMode == AppThemeMode.LIGHT,
-                                        onClick = { viewModel.updateSettings(settings.copy(themeMode = AppThemeMode.LIGHT)) },
-                                        label = { Text(strings.themeLight) }
-                                    )
-                                    FilterChip(
-                                        selected = settings.themeMode == AppThemeMode.DARK,
-                                        onClick = { viewModel.updateSettings(settings.copy(themeMode = AppThemeMode.DARK)) },
-                                        label = { Text(strings.themeDark) }
-                                    )
-                                }
-                            }
-                        }
-
-                        // Language Card
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(strings.languageTitle, style = MaterialTheme.typography.titleMedium)
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    FilterChip(
-                                        selected = settings.language == AppLanguage.SYSTEM,
-                                        onClick = {
-                                            viewModel.updateSettings(
-                                                settings.copy(language = AppLanguage.SYSTEM),
-                                                refreshWidgets = true
-                                            )
-                                        },
-                                        label = { Text(strings.langSystem) }
-                                    )
-                                    FilterChip(
-                                        selected = settings.language == AppLanguage.VI,
-                                        onClick = {
-                                            viewModel.updateSettings(
-                                                settings.copy(language = AppLanguage.VI),
-                                                refreshWidgets = true
-                                            )
-                                        },
-                                        label = { Text(strings.langVietnamese) }
-                                    )
-                                    FilterChip(
-                                        selected = settings.language == AppLanguage.EN,
-                                        onClick = {
-                                            viewModel.updateSettings(
-                                                settings.copy(language = AppLanguage.EN),
-                                                refreshWidgets = true
-                                            )
-                                        },
-                                        label = { Text(strings.langEnglish) }
-                                    )
-                                }
-                            }
-                        }
-
-                        SettingSwitchCard(
-                            title = strings.autoMaxBrightnessTitle,
-                            description = strings.autoMaxBrightnessDesc,
-                            checked = settings.autoMaxBrightness,
-                            onCheckedChange = {
-                                viewModel.updateSettings(settings.copy(autoMaxBrightness = it))
-                            }
-                        )
-
-                        SettingSwitchCard(
-                            title = strings.keepScreenOnTitle,
-                            description = strings.keepScreenOnDesc,
-                            checked = settings.keepScreenOn,
-                            onCheckedChange = {
-                                viewModel.updateSettings(settings.copy(keepScreenOn = it))
-                            }
-                        )
-
-                        SettingSwitchCard(
-                            title = strings.autoUpdateTitle,
-                            description = if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
-                                strings.autoUpdateDescAll
-                            } else {
-                                strings.autoUpdateDescPlay
-                            },
-                            checked = settings.autoCheckUpdates,
-                            onCheckedChange = {
-                                viewModel.updateSettings(settings.copy(autoCheckUpdates = it))
-                            }
-                        )
-
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(strings.appUpdateCardTitle, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = strings.currentVersionLabel(currentVersionName),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SettingDropdownRow(
+                                    icon = Icons.Default.Palette,
+                                    label = strings.appearanceTitle,
+                                    selectedValue = settings.themeMode,
+                                    options = themeOptions,
+                                    onSelect = { mode ->
+                                        viewModel.updateSettings(settings.copy(themeMode = mode))
+                                    }
                                 )
-                                if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
-                                    OutlinedTextField(
-                                        value = settings.githubRepo,
-                                        onValueChange = { repo ->
-                                            viewModel.updateSettings(settings.copy(githubRepo = repo))
-                                        },
-                                        label = { Text(strings.githubRepoLabel) },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingDropdownRow(
+                                    icon = Icons.Default.Translate,
+                                    label = strings.languageTitle,
+                                    selectedValue = settings.language,
+                                    options = languageOptions,
+                                    onSelect = { language ->
+                                        viewModel.updateSettings(
+                                            settings.copy(language = language),
+                                            refreshWidgets = true
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        // Compact single-line switches without subtitles
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SettingSwitchRow(
+                                    title = strings.autoMaxBrightnessTitle,
+                                    checked = settings.autoMaxBrightness,
+                                    onCheckedChange = {
+                                        viewModel.updateSettings(settings.copy(autoMaxBrightness = it))
+                                    }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingSwitchRow(
+                                    title = strings.keepScreenOnTitle,
+                                    checked = settings.keepScreenOn,
+                                    onCheckedChange = {
+                                        viewModel.updateSettings(settings.copy(keepScreenOn = it))
+                                    }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingSwitchRow(
+                                    title = strings.autoUpdateTitle,
+                                    checked = settings.autoCheckUpdates,
+                                    onCheckedChange = {
+                                        viewModel.updateSettings(settings.copy(autoCheckUpdates = it))
+                                    }
+                                )
+                            }
+                        }
+
+                        // App Information Card (modeled on vie_lich)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Text(
+                                    text = strings.appInfoCardTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.app_logo),
+                                        contentDescription = "Bank QR Widget",
+                                        modifier = Modifier
+                                            .size(50.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
                                     )
-                                    Text(
-                                        text = strings.apkFormatHint,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = "Bank QR Widget",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = strings.versionShortLabel(currentVersionName),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                                OutlinedButton(
-                                    onClick = {
-                                        onCheckPlayUpdateFirst {
-                                            if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
-                                                runGitHubCheck(showUpToDateToast = true)
-                                            } else {
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(strings.upToDateMsg(currentVersionName))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onCheckPlayUpdateFirst {
+                                                if (BuildConfig.ENABLE_GITHUB_APK_UPDATE) {
+                                                    runGitHubCheck(showUpToDateToast = true)
+                                                } else {
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar(
+                                                            strings.upToDateMsg(currentVersionName)
+                                                        )
+                                                    }
                                                 }
                                             }
-                                        }
-                                    },
-                                    enabled = !isCheckingUpdate,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        if (isCheckingUpdate) strings.checkingUpdate else strings.checkUpdateNow
-                                    )
+                                        },
+                                        enabled = !isCheckingUpdate,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.SystemUpdate,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isCheckingUpdate) {
+                                                strings.checkingUpdate
+                                            } else {
+                                                strings.updateBtnLabel
+                                            },
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showAppInfoDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Info,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = strings.infoBtnLabel,
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { showSupportDialog = true },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocalCafe,
+                                            contentDescription = strings.supportBtnLabel,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -823,6 +865,51 @@ fun SettingsScreen(
                     Text(strings.cancelAction)
                 }
             }
+        )
+    }
+
+    if (showAppInfoDialog) {
+        val settings = snapshot.settings
+        AppInfoDialog(
+            appName = "Bank QR Widget",
+            tagline = strings.appTagline,
+            versionText = strings.versionShortLabel(currentVersionName),
+            authorLabel = strings.authorLabel,
+            emailLabel = strings.emailLabel,
+            websiteLabel = strings.websiteLabel,
+            privacyPolicyLabel = strings.privacyPolicyLabel,
+            closeLabel = strings.closeAction,
+            showGithubRepoConfig = BuildConfig.ENABLE_GITHUB_APK_UPDATE,
+            githubRepo = settings.githubRepo,
+            githubRepoLabel = strings.githubRepoLabel,
+            apkFormatHint = strings.apkFormatHint,
+            onGithubRepoChange = { repo ->
+                viewModel.updateSettings(settings.copy(githubRepo = repo))
+            },
+            onOpenUrl = { url ->
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            },
+            onDismiss = { showAppInfoDialog = false }
+        )
+    }
+
+    if (showSupportDialog) {
+        SupportAuthorDialog(
+            title = strings.supportDialogTitle,
+            description = strings.supportDialogDesc,
+            copyLabel = strings.copyAccountLabel("91196797979"),
+            closeLabel = strings.closeAction,
+            onCopyAccount = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("account_number", "91196797979"))
+                showSupportDialog = false
+                scope.launch {
+                    snackbarHostState.showSnackbar(strings.copiedToast("91196797979"))
+                }
+            },
+            onDismiss = { showSupportDialog = false }
         )
     }
 
@@ -982,41 +1069,406 @@ private fun EmptyStateView(
 }
 
 @Composable
-private fun SettingSwitchCard(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+private fun <T> SettingDropdownRow(
+    icon: ImageVector,
+    label: String,
+    selectedValue: T,
+    options: List<Pair<T, String>>,
+    onSelect: (T) -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = options.firstOrNull { it.first == selectedValue }?.second.orEmpty()
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable { expanded = true }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .weight(1f)
+                .padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        Box {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = selectedLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                options.forEach { (value, optionLabel) ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = optionLabel,
+                                fontWeight = if (value == selectedValue) {
+                                    FontWeight.SemiBold
+                                } else {
+                                    FontWeight.Normal
+                                },
+                                color = if (value == selectedValue) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            onSelect(value)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+    }
+}
+
+@Composable
+private fun AppInfoDialog(
+    appName: String,
+    tagline: String,
+    versionText: String,
+    authorLabel: String,
+    emailLabel: String,
+    websiteLabel: String,
+    privacyPolicyLabel: String,
+    closeLabel: String,
+    showGithubRepoConfig: Boolean,
+    githubRepo: String,
+    githubRepoLabel: String,
+    apkFormatHint: String,
+    onGithubRepoChange: (String) -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Image(
+                    painter = painterResource(R.drawable.app_logo),
+                    contentDescription = appName,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = appName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = description,
+                    text = versionText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = tagline,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onOpenUrl("https://www.facebook.com/toanbb.pro/") }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = authorLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                onOpenUrl("mailto:toanbb.dev@gmail.com?subject=Bank%20QR%20Widget")
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = emailLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onOpenUrl("https://toanbbpro.github.io/BankQRWidget/") }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = websiteLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            onOpenUrl("https://toanbbpro.github.io/BankQRWidget/privacy.html")
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = privacyPolicyLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline
+                    )
+                }
+
+                if (showGithubRepoConfig) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = githubRepo,
+                        onValueChange = onGithubRepoChange,
+                        label = { Text(githubRepoLabel) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = apkFormatHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange
-            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(closeLabel, fontWeight = FontWeight.Bold)
+            }
         }
+    )
+}
+
+@Composable
+private fun SupportAuthorDialog(
+    title: String,
+    description: String,
+    copyLabel: String,
+    closeLabel: String,
+    onCopyAccount: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val qrBitmap = remember {
+        val payload = VietQrEncoder.buildStaticPayload("970423", "91196797979")
+        QrBitmapHelper.renderPayloadToBitmap(payload, sizePx = 560, margin = 2)
     }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocalCafe,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Box(
+                    modifier = Modifier
+                        .size(216.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "TPBank 91196797979",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+                Text(
+                    text = "TPBank · 91196797979\nLE THANH TOAN",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = onCopyAccount,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(copyLabel)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(closeLabel, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
 }
