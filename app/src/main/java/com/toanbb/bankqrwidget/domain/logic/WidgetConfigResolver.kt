@@ -3,7 +3,14 @@ package com.toanbb.bankqrwidget.domain.logic
 import com.toanbb.bankqrwidget.domain.model.BankAccount
 import com.toanbb.bankqrwidget.domain.model.QrSource
 import com.toanbb.bankqrwidget.domain.model.WidgetConfig
+import com.toanbb.bankqrwidget.domain.model.WidgetSize
 import com.toanbb.bankqrwidget.domain.model.WidgetSlot
+
+data class ResolvedWidgetColors(
+    val backgroundColor: Long,
+    val slotColor: Long,
+    val textColor: Long
+)
 
 data class ResolvedSlot(
     val slotIndex: Int,
@@ -34,8 +41,25 @@ object WidgetConfigResolver {
             backgroundAlpha = config.backgroundAlpha.coerceIn(MIN_ALPHA, MAX_ALPHA),
             cornerRadiusDp = config.cornerRadiusDp.coerceIn(MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP),
             iconSizeDp = config.iconSizeDp.coerceIn(MIN_ICON_SIZE_DP, MAX_ICON_SIZE_DP),
+            showDirectQr = config.showDirectQr && config.size == WidgetSize.SIZE_2X2,
             slots = normalizedSlots
         )
+    }
+
+    fun resolveColors(config: WidgetConfig, isNightMode: Boolean): ResolvedWidgetColors {
+        return if (config.autoAdaptTheme && isNightMode) {
+            ResolvedWidgetColors(
+                backgroundColor = config.darkBackgroundColor,
+                slotColor = config.darkSlotColor,
+                textColor = config.darkTextColor
+            )
+        } else {
+            ResolvedWidgetColors(
+                backgroundColor = config.backgroundColor,
+                slotColor = config.slotColor,
+                textColor = config.textColor
+            )
+        }
     }
 
     fun resolveSlots(

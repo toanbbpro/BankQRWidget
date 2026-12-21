@@ -184,7 +184,22 @@ data class AppStrings(
     val saveQrImageBtn: String,
     val qrImageSavedMsg: String,
     val qrExportErrorMsg: String,
-    val invalidAmountHint: String
+    val invalidAmountHint: String,
+    // Widget Presets, Copy Style, Direct QR 2x2, Auto Theme (v0.4.2)
+    val widgetPresetsLabel: String,
+    val presetMinimalTransparent: String,
+    val presetFrostedDark: String,
+    val presetCleanLight: String,
+    val presetBankBrand: String,
+    val copyStyleFromLabel: String,
+    val showDirectQrLabel: String,
+    val showAccountLabelToggle: String,
+    val autoAdaptThemeLabel: String,
+    val darkBgColorLabel: String,
+    val darkSlotColorLabel: String,
+    val darkTextColorLabel: String,
+    val previewDarkModeChip: String,
+    val previewLightModeChip: String
 )
 
 val ViStrings = AppStrings(
@@ -356,7 +371,21 @@ val ViStrings = AppStrings(
     saveQrImageBtn = "Lưu ảnh",
     qrImageSavedMsg = "Đã lưu ảnh QR vào thư viện (Pictures/BankQRWidget)",
     qrExportErrorMsg = "Không thể xuất ảnh QR",
-    invalidAmountHint = "Vui lòng nhập số tiền hợp lệ (> 0)"
+    invalidAmountHint = "Vui lòng nhập số tiền hợp lệ (> 0)",
+    widgetPresetsLabel = "Mẫu giao diện nhanh",
+    presetMinimalTransparent = "Trong suốt tối giản",
+    presetFrostedDark = "Kính mờ tối",
+    presetCleanLight = "Sáng tự động",
+    presetBankBrand = "Theo màu ngân hàng",
+    copyStyleFromLabel = "Sao chép style từ widget...",
+    showDirectQrLabel = "Hiện thẳng 1 mã QR (ô 1)",
+    showAccountLabelToggle = "Hiện tên tài khoản trên ô",
+    autoAdaptThemeLabel = "Tự đổi màu theo Sáng/Tối máy",
+    darkBgColorLabel = "Màu nền (chế độ Tối)",
+    darkSlotColorLabel = "Màu ô (chế độ Tối)",
+    darkTextColorLabel = "Màu chữ (chế độ Tối)",
+    previewDarkModeChip = "Xem thử: Tối",
+    previewLightModeChip = "Xem thử: Sáng"
 )
 
 val EnStrings = AppStrings(
@@ -528,7 +557,21 @@ val EnStrings = AppStrings(
     saveQrImageBtn = "Save image",
     qrImageSavedMsg = "Saved QR card to Pictures/BankQRWidget",
     qrExportErrorMsg = "Could not export QR image",
-    invalidAmountHint = "Please enter a valid amount (> 0)"
+    invalidAmountHint = "Please enter a valid amount (> 0)",
+    widgetPresetsLabel = "Style presets",
+    presetMinimalTransparent = "Minimal transparent",
+    presetFrostedDark = "Frosted dark",
+    presetCleanLight = "Auto light/dark",
+    presetBankBrand = "Bank brand color",
+    copyStyleFromLabel = "Copy style from widget...",
+    showDirectQrLabel = "Show 1 QR code directly (Slot 1)",
+    showAccountLabelToggle = "Show account label on tile",
+    autoAdaptThemeLabel = "Auto adapt Light/Dark colors",
+    darkBgColorLabel = "Background color (Dark)",
+    darkSlotColorLabel = "Tile color (Dark)",
+    darkTextColorLabel = "Text color (Dark)",
+    previewDarkModeChip = "Preview: Dark",
+    previewLightModeChip = "Preview: Light"
 )
 
 object AppStringsResolver {

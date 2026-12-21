@@ -48,6 +48,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 WidgetEditorScreen(
                     initialConfig = initialConfig,
                     accounts = snapshot.accounts,
+                    allWidgets = snapshot.widgets,
                     title = strings.configureWidgetTitle(size.label),
                     onBack = { finish() },
                     onSave = { config ->

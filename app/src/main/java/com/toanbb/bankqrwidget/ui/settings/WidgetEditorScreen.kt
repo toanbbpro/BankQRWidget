@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,25 +64,37 @@ import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.domain.logic.WidgetConfigResolver
+import com.toanbb.bankqrwidget.domain.logic.WidgetPresetId
+import com.toanbb.bankqrwidget.domain.logic.WidgetStylePresets
 import com.toanbb.bankqrwidget.domain.model.BankAccount
+import com.toanbb.bankqrwidget.domain.model.QrSource
 import com.toanbb.bankqrwidget.domain.model.WidgetConfig
 import com.toanbb.bankqrwidget.domain.model.WidgetOrientation
 import com.toanbb.bankqrwidget.domain.model.WidgetSize
+import com.toanbb.bankqrwidget.domain.qr.VietQrEncoder
 import com.toanbb.bankqrwidget.ui.i18n.LocalAppStrings
+import com.toanbb.bankqrwidget.ui.theme.BankQrTokens
 import com.toanbb.bankqrwidget.ui.theme.NamedColorPresets
+import com.toanbb.bankqrwidget.ui.viewer.QrBitmapHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WidgetEditorScreen(
     initialConfig: WidgetConfig,
     accounts: List<BankAccount>,
+    allWidgets: List<WidgetConfig> = emptyList(),
     title: String? = null,
     onBack: () -> Unit,
     onSave: (WidgetConfig) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val systemDark = isSystemInDarkTheme()
+    var previewDark by remember(systemDark) { mutableStateOf(systemDark) }
     var config by remember(initialConfig.widgetId) {
         mutableStateOf(WidgetConfigResolver.sanitize(initialConfig))
+    }
+    val otherWidgets = remember(allWidgets, initialConfig.widgetId) {
+        allWidgets.filter { it.widgetId != initialConfig.widgetId }
     }
 
     Scaffold(
@@ -103,7 +116,89 @@ fun WidgetEditorScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            WidgetLivePreview(config = config, accounts = accounts)
+            WidgetLivePreview(
+                config = config,
+                accounts = accounts,
+                isNightPreview = previewDark
+            )
+
+            if (config.autoAdaptTheme) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    FilterChip(
+                        selected = previewDark,
+                        onClick = { previewDark = !previewDark },
+                        label = {
+                            Text(
+                                if (previewDark) strings.previewDarkModeChip else strings.previewLightModeChip
+                            )
+                        }
+                    )
+                }
+            }
+
+            // Style Presets & Copy Style
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(strings.widgetPresetsLabel, style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val slot0Account = accounts.firstOrNull { acc ->
+                        acc.id == config.slots.firstOrNull()?.accountId
+                    }
+                    val presets = listOf(
+                        WidgetPresetId.MINIMAL_TRANSPARENT to strings.presetMinimalTransparent,
+                        WidgetPresetId.FROSTED_DARK to strings.presetFrostedDark,
+                        WidgetPresetId.CLEAN_LIGHT to strings.presetCleanLight,
+                        WidgetPresetId.BANK_BRAND to strings.presetBankBrand
+                    )
+                    presets.forEach { (presetId, presetLabel) ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                config = WidgetStylePresets.applyPreset(
+                                    target = config,
+                                    preset = presetId,
+                                    brandColorHex = slot0Account?.accentColorHex
+                                )
+                            },
+                            label = { Text(presetLabel) }
+                        )
+                    }
+                }
+
+                if (otherWidgets.isNotEmpty()) {
+                    var copyMenuExpanded by remember { mutableStateOf(false) }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { copyMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(strings.copyStyleFromLabel, modifier = Modifier.weight(1f))
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                        }
+                        DropdownMenu(
+                            expanded = copyMenuExpanded,
+                            onDismissRequest = { copyMenuExpanded = false }
+                        ) {
+                            otherWidgets.forEach { sourceWidget ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text("${sourceWidget.name} (${sourceWidget.size.label})")
+                                    },
+                                    onClick = {
+                                        config = WidgetStylePresets.copyStyle(sourceWidget, config)
+                                        copyMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = config.name,
@@ -184,10 +279,10 @@ fun WidgetEditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(strings.showBankNameLabel)
+                Text(strings.showAccountLabelToggle)
                 Switch(
-                    checked = config.showBankName,
-                    onCheckedChange = { config = config.copy(showBankName = it) }
+                    checked = config.showAccountLabel,
+                    onCheckedChange = { config = config.copy(showAccountLabel = it) }
                 )
             }
 
@@ -196,31 +291,95 @@ fun WidgetEditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(strings.showQrBadgeLabel)
+                Text(strings.showBankNameLabel)
                 Switch(
-                    checked = config.showQrBadge,
-                    onCheckedChange = { config = config.copy(showQrBadge = it) }
+                    checked = config.showBankName,
+                    onCheckedChange = { config = config.copy(showBankName = it) }
                 )
             }
 
-            if (config.showQrBadge) {
-                Column {
-                    Text(strings.iconSizeLabel(config.iconSizeDp))
-                    Slider(
-                        value = config.iconSizeDp.toFloat(),
-                        onValueChange = { config = config.copy(iconSizeDp = it.toInt()) },
-                        valueRange = WidgetConfigResolver.MIN_ICON_SIZE_DP.toFloat()..WidgetConfigResolver.MAX_ICON_SIZE_DP.toFloat()
+            if (config.size == WidgetSize.SIZE_2X2) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.showDirectQrLabel)
+                    Switch(
+                        checked = config.showDirectQr,
+                        onCheckedChange = { config = config.copy(showDirectQr = it) }
                     )
                 }
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(strings.autoAdaptThemeLabel)
+                Switch(
+                    checked = config.autoAdaptTheme,
+                    onCheckedChange = { config = config.copy(autoAdaptTheme = it) }
+                )
+            }
+
+            if (config.autoAdaptTheme) {
+                ColorPickerRow(
+                    label = strings.darkBgColorLabel,
+                    selectedColor = config.darkBackgroundColor,
+                    onSelect = { config = config.copy(darkBackgroundColor = it) }
+                )
+                ColorPickerRow(
+                    label = strings.darkSlotColorLabel,
+                    selectedColor = config.darkSlotColor,
+                    onSelect = { config = config.copy(darkSlotColor = it) }
+                )
+                ColorPickerRow(
+                    label = strings.darkTextColorLabel,
+                    selectedColor = config.darkTextColor,
+                    onSelect = { config = config.copy(darkTextColor = it) }
+                )
+            }
+
+            if (!(config.size == WidgetSize.SIZE_2X2 && config.showDirectQr)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.showQrBadgeLabel)
+                    Switch(
+                        checked = config.showQrBadge,
+                        onCheckedChange = { config = config.copy(showQrBadge = it) }
+                    )
+                }
+
+                if (config.showQrBadge) {
+                    Column {
+                        Text(strings.iconSizeLabel(config.iconSizeDp))
+                        Slider(
+                            value = config.iconSizeDp.toFloat(),
+                            onValueChange = { config = config.copy(iconSizeDp = it.toInt()) },
+                            valueRange = WidgetConfigResolver.MIN_ICON_SIZE_DP.toFloat()..WidgetConfigResolver.MAX_ICON_SIZE_DP.toFloat()
+                        )
+                    }
+                }
+            }
+
+            val visibleSlots = if (config.size == WidgetSize.SIZE_2X2 && config.showDirectQr) {
+                config.slots.take(1)
+            } else {
+                config.slots
+            }
+
             Text(
-                text = strings.widgetAccountsHeader(config.size.slotCount),
+                text = strings.widgetAccountsHeader(visibleSlots.size),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
 
-            config.slots.forEachIndexed { idx, slot ->
+            visibleSlots.forEachIndexed { idx, slot ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
@@ -356,7 +515,8 @@ private fun ColorPickerRow(
 @Composable
 private fun WidgetLivePreview(
     config: WidgetConfig,
-    accounts: List<BankAccount>
+    accounts: List<BankAccount>,
+    isNightPreview: Boolean
 ) {
     val strings = LocalAppStrings.current
     val resolved = WidgetConfigResolver.resolveSlots(
@@ -368,9 +528,10 @@ private fun WidgetLivePreview(
         scannedQrSubtitle = strings.scannedQrSubtitle,
         bankShortNameLookup = { bin -> BankCatalog.findByBin(bin)?.shortName }
     )
-    val bgColor = Color(WidgetConfigResolver.applyAlpha(config.backgroundColor, config.backgroundAlpha))
-    val slotBg = Color(WidgetConfigResolver.applyAlpha(config.slotColor, (config.backgroundAlpha * 0.92f).coerceIn(0f, 1f)))
-    val textColor = Color(config.textColor)
+    val colors = WidgetConfigResolver.resolveColors(config, isNightPreview)
+    val bgColor = Color(WidgetConfigResolver.applyAlpha(colors.backgroundColor, config.backgroundAlpha))
+    val slotBg = Color(WidgetConfigResolver.applyAlpha(colors.slotColor, (config.backgroundAlpha * 0.92f).coerceIn(0f, 1f)))
+    val textColor = Color(colors.textColor)
     val previewShape = if (config.size == WidgetSize.SIZE_1X1) {
         RoundedCornerShape(percent = config.cornerRadiusDp.coerceIn(0, 50))
     } else {
@@ -384,7 +545,11 @@ private fun WidgetLivePreview(
         Column(
             modifier = Modifier
                 .then(
-                    if (config.size == WidgetSize.SIZE_1X1) Modifier.size(124.dp) else Modifier.fillMaxWidth()
+                    when {
+                        config.size == WidgetSize.SIZE_1X1 -> Modifier.size(124.dp)
+                        config.size == WidgetSize.SIZE_2X2 && config.showDirectQr -> Modifier.size(180.dp)
+                        else -> Modifier.fillMaxWidth()
+                    }
                 )
                 .clip(previewShape)
                 .background(bgColor)
@@ -400,7 +565,76 @@ private fun WidgetLivePreview(
             )
         }
 
-        if (config.size == WidgetSize.SIZE_2X2) {
+        if (config.size == WidgetSize.SIZE_2X2 && config.showDirectQr) {
+            val slot0 = resolved[0]
+            val context = LocalContext.current
+            val qrBitmap = remember(slot0.account?.id, slot0.account?.source) {
+                val acc = slot0.account ?: return@remember null
+                when (val src = acc.source) {
+                    is QrSource.BankAccount -> runCatching {
+                        VietQrEncoder.buildStaticPayload(src.bankBin, src.accountNumber)
+                    }.getOrNull()?.let { QrBitmapHelper.renderPayloadToBitmap(it, 280, 1) }
+                    is QrSource.RawPayload -> QrBitmapHelper.renderPayloadToBitmap(src.payload, 280, 1)
+                    is QrSource.SavedImage -> (context.applicationContext as? QrWidgetApp)?.imageStore?.loadBitmap(src.imagePath)
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape((config.cornerRadiusDp * 0.6f).coerceAtLeast(4f).dp))
+                    .background(slotBg)
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BankQrTokens.QrPaperBackground)
+                        .padding(6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (qrBitmap != null) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = slot0.label,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentScale = ContentScale.Fit
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.QrCode2,
+                            contentDescription = null,
+                            tint = Color(config.accentColor),
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
+                }
+                if (config.showAccountLabel) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = slot0.label,
+                        color = textColor,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (config.showBankName) {
+                    Text(
+                        text = slot0.subtitle,
+                        color = textColor.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        } else if (config.size == WidgetSize.SIZE_2X2) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PreviewSlot(resolved[0], slotBg, textColor, config, Modifier.weight(1f))
                 PreviewSlot(resolved[1], slotBg, textColor, config, Modifier.weight(1f))
@@ -467,14 +701,16 @@ private fun PreviewSlot(
                 )
             }
         }
-        Text(
-            text = slot.label,
-            color = textColor,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (config.showAccountLabel) {
+            Text(
+                text = slot.label,
+                color = textColor,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (config.showBankName) {
             Spacer(modifier = Modifier.width(2.dp))
             Text(

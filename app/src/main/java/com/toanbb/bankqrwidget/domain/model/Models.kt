@@ -88,6 +88,12 @@ data class WidgetConfig(
     val showBankName: Boolean = true,
     val showQrBadge: Boolean = true,
     val iconSizeDp: Int = DEFAULT_ICON_SIZE_DP,
+    val showDirectQr: Boolean = false,
+    val showAccountLabel: Boolean = true,
+    val autoAdaptTheme: Boolean = false,
+    val darkBackgroundColor: Long = 0xFF101828L,
+    val darkSlotColor: Long = 0xFF1D2939L,
+    val darkTextColor: Long = 0xFFFFFFFFL,
     val slots: List<WidgetSlot> = List(size.slotCount) { WidgetSlot(slotIndex = it) }
 ) {
     companion object {

@@ -329,6 +329,7 @@ fun SettingsScreen(
         WidgetEditorScreen(
             initialConfig = editingWidget!!,
             accounts = snapshot.accounts,
+            allWidgets = snapshot.widgets,
             onBack = { editingWidget = null },
             onSave = { updated ->
                 viewModel.saveWidgetConfig(updated)

@@ -35,6 +35,34 @@ class WidgetConfigResolverTest {
 
         val tooSmallIcon = WidgetConfigResolver.sanitize(raw.copy(iconSizeDp = 2))
         assertEquals(WidgetConfigResolver.MIN_ICON_SIZE_DP, tooSmallIcon.iconSizeDp)
+
+        val directOn1x1 = WidgetConfigResolver.sanitize(
+            WidgetConfig(widgetId = 1, size = WidgetSize.SIZE_1X1, showDirectQr = true)
+        )
+        assertFalse(directOn1x1.showDirectQr)
+
+        val directOn2x2 = WidgetConfigResolver.sanitize(
+            WidgetConfig(widgetId = 2, size = WidgetSize.SIZE_2X2, showDirectQr = true)
+        )
+        assertTrue(directOn2x2.showDirectQr)
+    }
+
+    @Test
+    fun `resolveColors adapts to night mode only when autoAdaptTheme is enabled`() {
+        val staticCfg = WidgetConfig(
+            widgetId = 1,
+            size = WidgetSize.SIZE_1X1,
+            backgroundColor = 0xFFFFFFFFL,
+            slotColor = 0xFFF1F5F9L,
+            textColor = 0xFF0F172AL,
+            autoAdaptTheme = false,
+            darkBackgroundColor = 0xFF000000L
+        )
+        assertEquals(0xFFFFFFFFL, WidgetConfigResolver.resolveColors(staticCfg, isNightMode = true).backgroundColor)
+
+        val autoCfg = staticCfg.copy(autoAdaptTheme = true)
+        assertEquals(0xFFFFFFFFL, WidgetConfigResolver.resolveColors(autoCfg, isNightMode = false).backgroundColor)
+        assertEquals(0xFF000000L, WidgetConfigResolver.resolveColors(autoCfg, isNightMode = true).backgroundColor)
     }
 
     @Test

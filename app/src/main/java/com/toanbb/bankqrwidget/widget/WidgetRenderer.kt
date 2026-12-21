@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -21,11 +22,14 @@ import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.domain.logic.ResolvedSlot
 import com.toanbb.bankqrwidget.domain.logic.WidgetConfigResolver
 import com.toanbb.bankqrwidget.domain.model.BankAccount
+import com.toanbb.bankqrwidget.domain.model.QrSource
 import com.toanbb.bankqrwidget.domain.model.WidgetConfig
 import com.toanbb.bankqrwidget.domain.model.WidgetOrientation
 import com.toanbb.bankqrwidget.domain.model.WidgetSize
+import com.toanbb.bankqrwidget.domain.qr.VietQrEncoder
 import com.toanbb.bankqrwidget.ui.config.WidgetConfigActivity
 import com.toanbb.bankqrwidget.ui.i18n.AppStringsResolver
+import com.toanbb.bankqrwidget.ui.viewer.QrBitmapHelper
 import com.toanbb.bankqrwidget.ui.viewer.QrViewerActivity
 
 object WidgetRenderer {
@@ -35,19 +39,25 @@ object WidgetRenderer {
         accounts: List<BankAccount>
     ): RemoteViews {
         val sanitized = WidgetConfigResolver.sanitize(config)
-        val layoutRes = when (sanitized.size) {
-            WidgetSize.SIZE_1X1 -> R.layout.widget_1x1
-            WidgetSize.SIZE_1X2 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) {
+        val isNightMode = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val effectiveColors = WidgetConfigResolver.resolveColors(sanitized, isNightMode)
+        val isDirectQr2x2 = sanitized.size == WidgetSize.SIZE_2X2 && sanitized.showDirectQr
+
+        val layoutRes = when {
+            isDirectQr2x2 -> R.layout.widget_2x2_direct_qr
+            sanitized.size == WidgetSize.SIZE_1X1 -> R.layout.widget_1x1
+            sanitized.size == WidgetSize.SIZE_1X2 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) {
                 R.layout.widget_1x2_vertical
             } else {
                 R.layout.widget_1x2
             }
-            WidgetSize.SIZE_1X4 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) {
+            sanitized.size == WidgetSize.SIZE_1X4 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) {
                 R.layout.widget_1x4_vertical
             } else {
                 R.layout.widget_1x4
             }
-            WidgetSize.SIZE_2X2 -> R.layout.widget_2x2
+            else -> R.layout.widget_2x2
         }
 
         val views = RemoteViews(context.packageName, layoutRes)
@@ -58,11 +68,12 @@ object WidgetRenderer {
             WidgetSize.SIZE_1X4 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 180 to 520 else 560 to 160
             WidgetSize.SIZE_2X2 -> 320 to 320
         }
-        val (slotW, slotH) = when (sanitized.size) {
-            WidgetSize.SIZE_1X1 -> 220 to 220
-            WidgetSize.SIZE_1X2 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 160 to 160 else 170 to 160
-            WidgetSize.SIZE_1X4 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 160 to 120 else 135 to 140
-            WidgetSize.SIZE_2X2 -> 150 to 145
+        val (slotW, slotH) = when {
+            isDirectQr2x2 -> 300 to 300
+            sanitized.size == WidgetSize.SIZE_1X1 -> 220 to 220
+            sanitized.size == WidgetSize.SIZE_1X2 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 160 to 160 else 170 to 160
+            sanitized.size == WidgetSize.SIZE_1X4 -> if (sanitized.orientation == WidgetOrientation.VERTICAL) 160 to 120 else 135 to 140
+            else -> 150 to 145
         }
         val radiusFraction = (sanitized.cornerRadiusDp.toFloat() / WidgetConfigResolver.MAX_CORNER_RADIUS_DP.toFloat())
             .coerceIn(0f, 1f)
@@ -72,7 +83,7 @@ object WidgetRenderer {
         val bgBitmap = createRoundedBitmap(
             widthPx = bgW,
             heightPx = bgH,
-            color = WidgetConfigResolver.applyAlpha(sanitized.backgroundColor, sanitized.backgroundAlpha),
+            color = WidgetConfigResolver.applyAlpha(effectiveColors.backgroundColor, sanitized.backgroundAlpha),
             radiusPx = bgRadiusPx
         )
         views.setImageViewBitmap(R.id.widget_bg, bgBitmap)
@@ -80,7 +91,7 @@ object WidgetRenderer {
         if (sanitized.showHeader && sanitized.size != WidgetSize.SIZE_1X1) {
             views.setViewVisibility(R.id.widget_header, View.VISIBLE)
             views.setTextViewText(R.id.widget_header, sanitized.name)
-            views.setTextColor(R.id.widget_header, sanitized.textColor.toInt())
+            views.setTextColor(R.id.widget_header, effectiveColors.textColor.toInt())
         } else {
             views.setViewVisibility(R.id.widget_header, View.GONE)
         }
@@ -99,31 +110,69 @@ object WidgetRenderer {
             bankShortNameLookup = { bin -> BankCatalog.findByBin(bin)?.shortName }
         )
 
-        val slotIds = slotViewIdsFor(sanitized.size)
-        val logoLoader = app?.bankLogoLoader
         val slotBgBitmap = createRoundedBitmap(
             widthPx = slotW,
             heightPx = slotH,
             color = WidgetConfigResolver.applyAlpha(
-                sanitized.slotColor,
+                effectiveColors.slotColor,
                 (sanitized.backgroundAlpha * 0.92f).coerceIn(0f, 1f)
             ),
             radiusPx = slotRadiusPx
         )
 
+        if (isDirectQr2x2) {
+            val slot0 = resolvedSlots.first()
+            views.setImageViewBitmap(R.id.slot_0_bg, slotBgBitmap)
+            val qrBitmap = renderAccountQrBitmap(app, slot0.account)
+            if (qrBitmap != null) {
+                views.setImageViewBitmap(R.id.slot_0_qr, qrBitmap)
+                views.setInt(R.id.slot_0_qr, "setColorFilter", 0)
+            } else {
+                views.setImageViewResource(R.id.slot_0_qr, R.drawable.ic_qr_badge)
+                views.setInt(R.id.slot_0_qr, "setColorFilter", sanitized.accentColor.toInt())
+            }
+            if (sanitized.showAccountLabel) {
+                views.setViewVisibility(R.id.slot_0_label, View.VISIBLE)
+                views.setTextViewText(R.id.slot_0_label, slot0.label)
+                views.setTextColor(R.id.slot_0_label, effectiveColors.textColor.toInt())
+            } else {
+                views.setViewVisibility(R.id.slot_0_label, View.GONE)
+            }
+            if (sanitized.showBankName) {
+                views.setViewVisibility(R.id.slot_0_subtitle, View.VISIBLE)
+                views.setTextViewText(R.id.slot_0_subtitle, slot0.subtitle)
+                views.setTextColor(
+                    R.id.slot_0_subtitle,
+                    WidgetConfigResolver.applyAlpha(effectiveColors.textColor, 0.72f)
+                )
+            } else {
+                views.setViewVisibility(R.id.slot_0_subtitle, View.GONE)
+            }
+            views.setOnClickPendingIntent(R.id.slot_0, createSlotPendingIntent(context, sanitized, slot0))
+            return views
+        }
+
+        val slotIds = slotViewIdsFor(sanitized.size)
+        val logoLoader = app?.bankLogoLoader
+
         resolvedSlots.forEachIndexed { index, slot ->
             if (index >= slotIds.size) return@forEachIndexed
             val ids = slotIds[index]
             views.setImageViewBitmap(ids.bgId, slotBgBitmap)
-            views.setTextViewText(ids.labelId, slot.label)
-            views.setTextColor(ids.labelId, sanitized.textColor.toInt())
+            if (sanitized.showAccountLabel) {
+                views.setViewVisibility(ids.labelId, View.VISIBLE)
+                views.setTextViewText(ids.labelId, slot.label)
+                views.setTextColor(ids.labelId, effectiveColors.textColor.toInt())
+            } else {
+                views.setViewVisibility(ids.labelId, View.GONE)
+            }
 
             if (sanitized.showBankName) {
                 views.setViewVisibility(ids.subtitleId, View.VISIBLE)
                 views.setTextViewText(ids.subtitleId, slot.subtitle)
                 views.setTextColor(
                     ids.subtitleId,
-                    WidgetConfigResolver.applyAlpha(sanitized.textColor, 0.72f)
+                    WidgetConfigResolver.applyAlpha(effectiveColors.textColor, 0.72f)
                 )
             } else {
                 views.setViewVisibility(ids.subtitleId, View.GONE)
@@ -148,7 +197,7 @@ object WidgetRenderer {
                     val badgeColor = if (slot.isAssigned) {
                         (slot.account?.accentColorHex ?: sanitized.accentColor).toInt()
                     } else {
-                        WidgetConfigResolver.applyAlpha(sanitized.textColor, 0.35f)
+                        WidgetConfigResolver.applyAlpha(effectiveColors.textColor, 0.35f)
                     }
                     val badgeBitmap = renderVectorBadgeBitmap(context, iconPx, badgeColor)?.apply {
                         density = context.resources.displayMetrics.densityDpi
@@ -197,6 +246,24 @@ object WidgetRenderer {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private fun renderAccountQrBitmap(app: QrWidgetApp?, account: BankAccount?): Bitmap? {
+        account ?: return null
+        return when (val source = account.source) {
+            is QrSource.BankAccount -> {
+                val payload = runCatching {
+                    VietQrEncoder.buildStaticPayload(source.bankBin, source.accountNumber)
+                }.getOrNull() ?: return null
+                QrBitmapHelper.renderPayloadToBitmap(payload, sizePx = 512, margin = 1)
+            }
+            is QrSource.RawPayload -> {
+                QrBitmapHelper.renderPayloadToBitmap(source.payload, sizePx = 512, margin = 1)
+            }
+            is QrSource.SavedImage -> {
+                app?.imageStore?.loadBitmap(source.imagePath)
+            }
+        }
     }
 
     private fun dpToPx(context: Context, dp: Int): Int {
