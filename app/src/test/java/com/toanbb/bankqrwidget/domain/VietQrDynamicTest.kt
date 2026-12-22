@@ -37,7 +37,7 @@ class VietQrDynamicTest {
         val topTags = VietQrParser.parseTlv(payload)
         assertEquals("12", topTags["01"])
         assertEquals("150000", topTags["54"])
-        val additional = VietQrParser.parseTlv(topTags["62"]!!)
+        val additional = VietQrParser.parseTlv(requireNotNull(topTags["62"]))
         assertEquals("Tien nha thang 12 Dot 1", additional["08"])
     }
 
@@ -52,7 +52,7 @@ class VietQrDynamicTest {
         val topTags = VietQrParser.parseTlv(payload)
         assertEquals("11", topTags["01"])
         assertFalse(topTags.containsKey("54"))
-        val additional = VietQrParser.parseTlv(topTags["62"]!!)
+        val additional = VietQrParser.parseTlv(requireNotNull(topTags["62"]))
         assertEquals("Ca phe sang", additional["08"])
         assertEquals(VietQrEncoder.crc16Ccitt(payload.dropLast(4)), payload.takeLast(4))
     }
