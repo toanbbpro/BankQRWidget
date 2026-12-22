@@ -148,6 +148,8 @@ fun AccountEditorDialog(
 
     var scanNotice by remember { mutableStateOf(initialDraft?.notice) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var duplicateMatch by remember { mutableStateOf<BankAccount?>(null) }
+    var pendingSaveSource by remember { mutableStateOf<QrSource?>(null) }
 
     val scannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -618,6 +620,23 @@ fun AccountEditorDialog(
             }
         },
         confirmButton = {
+            fun commitSave(targetId: String, source: QrSource) {
+                when (
+                    val res = viewModel.saveAccount(
+                        existingId = targetId,
+                        displayName = displayName,
+                        source = source,
+                        accentColorHex = accentColor,
+                        isVietnamese = strings.isVietnamese,
+                        category = category,
+                        customIconPath = customIconPath
+                    )
+                ) {
+                    is ValidationResult.Valid -> onSaved()
+                    is ValidationResult.Invalid -> errorMessage = res.message
+                }
+            }
+
             Button(
                 onClick = {
                     val source = when (mode) {
@@ -634,19 +653,12 @@ fun AccountEditorDialog(
                             bankCode = rawBankCode
                         )
                     }
-                    when (
-                        val res = viewModel.saveAccount(
-                            existingId = initial?.id ?: tempId,
-                            displayName = displayName,
-                            source = source,
-                            accentColorHex = accentColor,
-                            isVietnamese = strings.isVietnamese,
-                            category = category,
-                            customIconPath = customIconPath
-                        )
-                    ) {
-                        is ValidationResult.Valid -> onSaved()
-                        is ValidationResult.Invalid -> errorMessage = res.message
+                    val duplicate = viewModel.findDuplicateAccount(source, excludeAccountId = initial?.id)
+                    if (duplicate != null) {
+                        pendingSaveSource = source
+                        duplicateMatch = duplicate
+                    } else {
+                        commitSave(initial?.id ?: tempId, source)
                     }
                 }
             ) {
@@ -659,4 +671,56 @@ fun AccountEditorDialog(
             }
         }
     )
+
+    val duplicateTarget = duplicateMatch
+    val candidateSource = pendingSaveSource
+    if (duplicateTarget != null && candidateSource != null) {
+        fun commitDuplicateChoice(targetId: String) {
+            duplicateMatch = null
+            pendingSaveSource = null
+            when (
+                val res = viewModel.saveAccount(
+                    existingId = targetId,
+                    displayName = displayName,
+                    source = candidateSource,
+                    accentColorHex = accentColor,
+                    isVietnamese = strings.isVietnamese,
+                    category = category,
+                    customIconPath = customIconPath
+                )
+            ) {
+                is ValidationResult.Valid -> onSaved()
+                is ValidationResult.Invalid -> errorMessage = res.message
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                duplicateMatch = null
+                pendingSaveSource = null
+            },
+            title = { Text(strings.duplicateAccountTitle) },
+            text = { Text(strings.duplicateAccountMsg(duplicateTarget.displayName)) },
+            confirmButton = {
+                Button(onClick = { commitDuplicateChoice(duplicateTarget.id) }) {
+                    Text(strings.duplicateUpdateExistingBtn)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            duplicateMatch = null
+                            pendingSaveSource = null
+                        }
+                    ) {
+                        Text(strings.cancelAction)
+                    }
+                    TextButton(onClick = { commitDuplicateChoice(initial?.id ?: tempId) }) {
+                        Text(strings.duplicateCreateAnywayBtn)
+                    }
+                }
+            }
+        )
+    }
 }

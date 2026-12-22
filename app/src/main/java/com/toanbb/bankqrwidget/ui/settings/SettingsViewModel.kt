@@ -2,6 +2,7 @@ package com.toanbb.bankqrwidget.ui.settings
 
 import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.data.QrWidgetRepository
+import com.toanbb.bankqrwidget.domain.logic.AccountDuplicateHelper
 import com.toanbb.bankqrwidget.domain.logic.AccountValidator
 import com.toanbb.bankqrwidget.domain.logic.ValidationResult
 import com.toanbb.bankqrwidget.domain.model.AppDataSnapshot
@@ -18,6 +19,14 @@ class SettingsViewModel(
     private val onWidgetsChanged: () -> Unit = {}
 ) {
     val snapshot: StateFlow<AppDataSnapshot> = repository.snapshot
+
+    fun findDuplicateAccount(source: QrSource, excludeAccountId: String?): BankAccount? {
+        return AccountDuplicateHelper.findDuplicate(
+            accounts = snapshot.value.accounts,
+            candidateSource = source,
+            excludeAccountId = excludeAccountId
+        )
+    }
 
     fun saveAccount(
         existingId: String?,

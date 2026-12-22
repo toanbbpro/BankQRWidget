@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -60,6 +61,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -124,6 +127,11 @@ import com.toanbb.bankqrwidget.data.update.GitHubReleaseClient
 import com.toanbb.bankqrwidget.domain.logic.AccountFilter
 import com.toanbb.bankqrwidget.domain.logic.LockScreenResolver
 import com.toanbb.bankqrwidget.domain.logic.LockScreenStrategy
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import com.toanbb.bankqrwidget.domain.logic.BackupInvalidPasswordException
+import com.toanbb.bankqrwidget.domain.logic.BackupPasswordRequiredException
 import com.toanbb.bankqrwidget.domain.model.AppLanguage
 import com.toanbb.bankqrwidget.domain.model.AppThemeMode
 import com.toanbb.bankqrwidget.domain.model.BankAccount
@@ -216,11 +224,18 @@ fun SettingsScreen(
         )
     }
 
+    var showExportPasswordDialog by remember { mutableStateOf(false) }
+    var pendingExportPassword by remember { mutableStateOf<String?>(null) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var importPasswordError by remember { mutableStateOf<String?>(null) }
+
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
+        val pwd = pendingExportPassword
+        pendingExportPassword = null
         if (uri != null) {
-            val result = BackupZipManager.exportToUri(context, uri, snapshot)
+            val result = BackupZipManager.exportToUri(context, uri, snapshot, pwd)
             scope.launch {
                 result.onSuccess { count ->
                     snackbarHostState.showSnackbar(strings.backupExportSuccessMsg(count))
@@ -240,8 +255,13 @@ fun SettingsScreen(
                 result.onSuccess { restored ->
                     viewModel.replaceSnapshot(restored)
                     snackbarHostState.showSnackbar(strings.backupImportSuccessMsg(restored.accounts.size))
-                }.onFailure {
-                    snackbarHostState.showSnackbar(strings.backupErrorMsg)
+                }.onFailure { err ->
+                    if (err is BackupPasswordRequiredException) {
+                        importPasswordError = null
+                        pendingImportUri = uri
+                    } else {
+                        snackbarHostState.showSnackbar(strings.backupErrorMsg)
+                    }
                 }
             }
         }
@@ -1024,7 +1044,7 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     OutlinedButton(
-                                        onClick = { exportBackupLauncher.launch("bankqrwidget-backup.zip") },
+                                        onClick = { showExportPasswordDialog = true },
                                         modifier = Modifier.weight(1f),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                                     ) {
@@ -1236,6 +1256,154 @@ fun SettingsScreen(
                 showAccountDialog = false
                 pendingDraft = null
                 scope.launch { snackbarHostState.showSnackbar(strings.accountSavedMsg) }
+            }
+        )
+    }
+
+    if (showExportPasswordDialog) {
+        var exportPassword by remember { mutableStateOf("") }
+        var confirmPassword by remember { mutableStateOf("") }
+        var showPassword by remember { mutableStateOf(false) }
+        var passwordError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showExportPasswordDialog = false },
+            title = { Text(strings.backupEncryptDialogTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = exportPassword,
+                        onValueChange = {
+                            exportPassword = it
+                            passwordError = null
+                        },
+                        label = { Text(strings.backupEncryptPasswordHint) },
+                        singleLine = true,
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (exportPassword.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = confirmPassword,
+                            onValueChange = {
+                                confirmPassword = it
+                                passwordError = null
+                            },
+                            label = { Text(strings.backupEncryptConfirmHint) },
+                            singleLine = true,
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    passwordError?.let { err ->
+                        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (exportPassword.isNotEmpty() && exportPassword != confirmPassword) {
+                            passwordError = strings.backupPasswordMismatchMsg
+                        } else {
+                            pendingExportPassword = exportPassword.ifEmpty { null }
+                            showExportPasswordDialog = false
+                            exportBackupLauncher.launch("bankqrwidget-backup.zip")
+                        }
+                    }
+                ) {
+                    Text(strings.backupEncryptExportAction)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportPasswordDialog = false }) {
+                    Text(strings.cancelAction)
+                }
+            }
+        )
+    }
+
+    pendingImportUri?.let { targetUri ->
+        var decryptPassword by remember { mutableStateOf("") }
+        var showDecryptPassword by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = {
+                pendingImportUri = null
+                importPasswordError = null
+            },
+            title = { Text(strings.backupDecryptDialogTitle) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(strings.backupDecryptHint, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = decryptPassword,
+                        onValueChange = {
+                            decryptPassword = it
+                            importPasswordError = null
+                        },
+                        label = { Text(strings.backupDecryptDialogTitle) },
+                        singleLine = true,
+                        visualTransformation = if (showDecryptPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(onClick = { showDecryptPassword = !showDecryptPassword }) {
+                                Icon(
+                                    imageVector = if (showDecryptPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    importPasswordError?.let { err ->
+                        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = decryptPassword.isNotEmpty(),
+                    onClick = {
+                        val result = BackupZipManager.importFromUri(context, targetUri, decryptPassword)
+                        result.onSuccess { restored ->
+                            pendingImportUri = null
+                            importPasswordError = null
+                            viewModel.replaceSnapshot(restored)
+                            scope.launch {
+                                snackbarHostState.showSnackbar(strings.backupImportSuccessMsg(restored.accounts.size))
+                            }
+                        }.onFailure { err ->
+                            if (err is BackupInvalidPasswordException || err is BackupPasswordRequiredException) {
+                                importPasswordError = strings.backupWrongPasswordMsg
+                            } else {
+                                pendingImportUri = null
+                                importPasswordError = null
+                                scope.launch { snackbarHostState.showSnackbar(strings.backupErrorMsg) }
+                            }
+                        }
+                    }
+                ) {
+                    Text(strings.backupDecryptAction)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingImportUri = null
+                        importPasswordError = null
+                    }
+                ) {
+                    Text(strings.cancelAction)
+                }
             }
         )
     }

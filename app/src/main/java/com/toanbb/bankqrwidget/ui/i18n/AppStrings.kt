@@ -231,7 +231,21 @@ data class AppStrings(
     val biometricPromptActionSubtitle: String,
     val appLockedTitle: String,
     val appLockedSubtitle: String,
-    val unlockAppBtn: String
+    val unlockAppBtn: String,
+    // Encrypted Backup & Duplicate Account Warning (v0.4.6)
+    val backupEncryptDialogTitle: String,
+    val backupEncryptPasswordHint: String,
+    val backupEncryptConfirmHint: String,
+    val backupPasswordMismatchMsg: String,
+    val backupEncryptExportAction: String,
+    val backupDecryptDialogTitle: String,
+    val backupDecryptHint: String,
+    val backupWrongPasswordMsg: String,
+    val backupDecryptAction: String,
+    val duplicateAccountTitle: String,
+    val duplicateAccountMsg: (String) -> String,
+    val duplicateUpdateExistingBtn: String,
+    val duplicateCreateAnywayBtn: String
 )
 
 val ViStrings = AppStrings(
@@ -447,7 +461,20 @@ val ViStrings = AppStrings(
     biometricPromptActionSubtitle = "Xác thực trước khi chỉnh sửa hoặc khôi phục dữ liệu",
     appLockedTitle = "Bank QR Widget đang khóa",
     appLockedSubtitle = "Xác thực bằng vân tay hoặc mật khẩu máy để quản lý tài khoản & widget.",
-    unlockAppBtn = "Mở khóa"
+    unlockAppBtn = "Mở khóa",
+    backupEncryptDialogTitle = "Mã hóa tệp sao lưu",
+    backupEncryptPasswordHint = "Mật khẩu (để trống nếu không mã hóa)",
+    backupEncryptConfirmHint = "Nhập lại mật khẩu",
+    backupPasswordMismatchMsg = "Mật khẩu xác nhận không khớp",
+    backupEncryptExportAction = "Xuất tệp",
+    backupDecryptDialogTitle = "Nhập mật khẩu sao lưu",
+    backupDecryptHint = "Tệp sao lưu này đã được mã hóa. Nhập mật khẩu để giải mã và khôi phục.",
+    backupWrongPasswordMsg = "Mật khẩu không đúng",
+    backupDecryptAction = "Giải mã",
+    duplicateAccountTitle = "Tài khoản đã tồn tại",
+    duplicateAccountMsg = { "Số tài khoản này đã có dưới tên \"$it\". Bạn muốn cập nhật tài khoản cũ hay vẫn tạo mới?" },
+    duplicateUpdateExistingBtn = "Cập nhật TK cũ",
+    duplicateCreateAnywayBtn = "Vẫn tạo mới"
 )
 
 val EnStrings = AppStrings(
@@ -663,7 +690,20 @@ val EnStrings = AppStrings(
     biometricPromptActionSubtitle = "Confirm before editing or restoring data",
     appLockedTitle = "Bank QR Widget is locked",
     appLockedSubtitle = "Verify with fingerprint or device PIN to manage accounts and widgets.",
-    unlockAppBtn = "Unlock"
+    unlockAppBtn = "Unlock",
+    backupEncryptDialogTitle = "Encrypt backup file",
+    backupEncryptPasswordHint = "Password (leave blank for unencrypted)",
+    backupEncryptConfirmHint = "Confirm password",
+    backupPasswordMismatchMsg = "Passwords do not match",
+    backupEncryptExportAction = "Export",
+    backupDecryptDialogTitle = "Enter backup password",
+    backupDecryptHint = "This backup is encrypted. Enter the password to decrypt and restore.",
+    backupWrongPasswordMsg = "Incorrect password",
+    backupDecryptAction = "Decrypt",
+    duplicateAccountTitle = "Account already exists",
+    duplicateAccountMsg = { "This account already exists as \"$it\". Update the existing account or create a new one anyway?" },
+    duplicateUpdateExistingBtn = "Update existing",
+    duplicateCreateAnywayBtn = "Create anyway"
 )
 
 object AppStringsResolver {
