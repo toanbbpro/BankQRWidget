@@ -108,6 +108,24 @@ class QrWidgetRepository(
         persist(_snapshot.value.copy(settings = settings))
     }
 
+    fun moveAccount(accountId: String, delta: Int): Boolean {
+        val current = _snapshot.value
+        val index = current.accounts.indexOfFirst { it.id == accountId }
+        if (index == -1) return false
+        val targetIndex = (index + delta).coerceIn(0, current.accounts.lastIndex)
+        if (targetIndex == index) return false
+        val mutable = current.accounts.toMutableList()
+        val item = mutable.removeAt(index)
+        mutable.add(targetIndex, item)
+        persist(current.copy(accounts = mutable))
+        return true
+    }
+
+    fun replaceSnapshot(snapshot: AppDataSnapshot) {
+        val sanitizedWidgets = snapshot.widgets.map { WidgetConfigResolver.sanitize(it) }
+        persist(snapshot.copy(widgets = sanitizedWidgets))
+    }
+
     private fun loadInitialSnapshot(): AppDataSnapshot {
         val raw = localStorage.readSnapshot() ?: return AppDataSnapshot()
         return runCatching {

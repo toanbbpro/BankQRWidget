@@ -24,20 +24,35 @@ class SettingsViewModel(
         displayName: String,
         source: QrSource,
         accentColorHex: Long,
-        isVietnamese: Boolean = true
+        isVietnamese: Boolean = true,
+        category: String = ""
     ): ValidationResult {
         val result = AccountValidator.validate(displayName, source, isVietnamese)
         if (result is ValidationResult.Invalid) return result
 
+        val existingPresets = existingId?.let { repository.getAccountById(it)?.presets }.orEmpty()
         val account = BankAccount(
             id = existingId ?: UUID.randomUUID().toString(),
             displayName = displayName.trim(),
             source = source,
-            accentColorHex = accentColorHex
+            accentColorHex = accentColorHex,
+            presets = existingPresets,
+            category = category.trim()
         )
         repository.upsertAccount(account)
         onWidgetsChanged()
         return ValidationResult.Valid
+    }
+
+    fun moveAccount(accountId: String, delta: Int) {
+        if (repository.moveAccount(accountId, delta)) {
+            onWidgetsChanged()
+        }
+    }
+
+    fun replaceSnapshot(snapshot: AppDataSnapshot) {
+        repository.replaceSnapshot(snapshot)
+        onWidgetsChanged()
     }
 
     fun deleteAccount(accountId: String) {

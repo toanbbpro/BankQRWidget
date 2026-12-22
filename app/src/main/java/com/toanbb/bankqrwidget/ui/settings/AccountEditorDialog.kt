@@ -105,6 +105,7 @@ fun AccountEditorDialog(
     var accentColor by remember {
         mutableLongStateOf(initial?.accentColorHex ?: BankAccount.DEFAULT_ACCENT_COLOR)
     }
+    var category by remember { mutableStateOf(initial?.category ?: "") }
 
     val initialMode = when (effectiveSource) {
         is QrSource.SavedImage -> AccountMode.SAVED_IMAGE
@@ -480,6 +481,29 @@ fun AccountEditorDialog(
                     }
                 }
 
+                OutlinedTextField(
+                    value = category,
+                    onValueChange = { category = it.take(24) },
+                    label = { Text(strings.accountCategoryLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    strings.categorySuggestions.forEach { suggestion ->
+                        FilterChip(
+                            selected = category.trim().equals(suggestion, ignoreCase = true),
+                            onClick = {
+                                category = if (category.trim().equals(suggestion, ignoreCase = true)) "" else suggestion
+                            },
+                            label = { Text(suggestion) }
+                        )
+                    }
+                }
+
                 Text(strings.accentColorLabel, style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -551,7 +575,8 @@ fun AccountEditorDialog(
                             displayName = displayName,
                             source = source,
                             accentColorHex = accentColor,
-                            isVietnamese = strings.isVietnamese
+                            isVietnamese = strings.isVietnamese,
+                            category = category
                         )
                     ) {
                         is ValidationResult.Valid -> onSaved()

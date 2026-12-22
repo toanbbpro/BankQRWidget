@@ -25,6 +25,7 @@ data class QrViewerUiState(
     val content: QrDisplayContent? = null,
     val canGenerateDynamicQr: Boolean = false,
     val presets: List<QrAmountPreset> = emptyList(),
+    val maskAccountNumber: Boolean = false,
     val autoMaxBrightness: Boolean = true,
     val keepScreenOn: Boolean = true,
     val errorMessage: String? = null
@@ -80,6 +81,7 @@ class QrViewerViewModel(
                         content = QrDisplayContent.GeneratedQr(payload),
                         canGenerateDynamicQr = true,
                         presets = account.presets,
+                        maskAccountNumber = settings.maskAccountNumber,
                         autoMaxBrightness = settings.autoMaxBrightness,
                         keepScreenOn = settings.keepScreenOn
                     )
@@ -98,6 +100,7 @@ class QrViewerViewModel(
                     accountNumber = null,
                     accountHolder = "",
                     content = QrDisplayContent.SavedQrImage(source.imagePath),
+                    maskAccountNumber = settings.maskAccountNumber,
                     autoMaxBrightness = settings.autoMaxBrightness,
                     keepScreenOn = settings.keepScreenOn
                 )
@@ -126,6 +129,7 @@ class QrViewerViewModel(
                     content = QrDisplayContent.GeneratedQr(source.payload),
                     canGenerateDynamicQr = canDynamic,
                     presets = account.presets,
+                    maskAccountNumber = settings.maskAccountNumber,
                     autoMaxBrightness = settings.autoMaxBrightness,
                     keepScreenOn = settings.keepScreenOn
                 )

@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -77,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.data.BankCatalog
+import com.toanbb.bankqrwidget.domain.logic.AccountFilter
 import com.toanbb.bankqrwidget.domain.logic.BillSplitter
 import com.toanbb.bankqrwidget.domain.qr.VietQrEncoder
 import com.toanbb.bankqrwidget.ui.i18n.AppStringsResolver
@@ -432,13 +435,47 @@ private fun QrViewerPopup(
                     }
 
                     if (!state.accountNumber.isNullOrBlank()) {
+                        var revealFullAccount by remember(state.accountId, state.maskAccountNumber) {
+                            mutableStateOf(!state.maskAccountNumber)
+                        }
+                        val shownAccountNumber = if (revealFullAccount) {
+                            state.accountNumber
+                        } else {
+                            AccountFilter.maskAccountNumber(state.accountNumber)
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = state.accountNumber,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = shownAccountNumber,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (state.maskAccountNumber) {
+                                IconButton(
+                                    onClick = { revealFullAccount = !revealFullAccount },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (revealFullAccount) {
+                                            Icons.Default.VisibilityOff
+                                        } else {
+                                            Icons.Default.Visibility
+                                        },
+                                        contentDescription = if (revealFullAccount) {
+                                            strings.hideAccountDesc
+                                        } else {
+                                            strings.revealAccountDesc
+                                        },
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     if (state.canGenerateDynamicQr) {

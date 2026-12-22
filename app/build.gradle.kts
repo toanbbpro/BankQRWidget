@@ -17,8 +17,8 @@ android {
         applicationId = "com.toanbb.bankqrwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 11
-        versionName = (project.findProperty("appVersionName") as String?) ?: "0.4.2"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 12
+        versionName = (project.findProperty("appVersionName") as String?) ?: "0.4.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -134,7 +134,9 @@ val jacocoExclusions = listOf(
     "**/com/toanbb/bankqrwidget/QrWidgetApp*.class",
     "**/com/toanbb/bankqrwidget/data/SharedPreferencesLocalStorage*.class",
     "**/com/toanbb/bankqrwidget/data/InternalImageStore*.class",
+    "**/com/toanbb/bankqrwidget/data/BackupZipManager*.class",
     "**/com/toanbb/bankqrwidget/data/BankLogoLoader*.class",
+    "**/com/toanbb/bankqrwidget/ui/settings/AppShortcutHelper*.class",
     "**/com/toanbb/bankqrwidget/data/update/ApkInstaller*.class",
     "**/com/toanbb/bankqrwidget/data/update/PlayInAppUpdateHelper*.class"
 )

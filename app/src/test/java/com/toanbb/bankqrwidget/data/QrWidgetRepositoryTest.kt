@@ -7,6 +7,7 @@ import com.toanbb.bankqrwidget.domain.model.WidgetConfig
 import com.toanbb.bankqrwidget.domain.model.WidgetSize
 import com.toanbb.bankqrwidget.domain.model.WidgetSlot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,5 +90,24 @@ class QrWidgetRepositoryTest {
         val repo = QrWidgetRepository(FakeLocalStorage("{not-valid-json"), FakeImageStore())
         assertTrue(repo.getAccounts().isEmpty())
         assertTrue(repo.getWidgets().isEmpty())
+    }
+
+    @Test
+    fun `moveAccount reorders accounts and replaceSnapshot restores data`() {
+        val storage = FakeLocalStorage()
+        val repo = QrWidgetRepository(storage, FakeImageStore())
+        repo.upsertAccount(BankAccount("a1", "One", QrSource.BankAccount("970423", "111")))
+        repo.upsertAccount(BankAccount("a2", "Two", QrSource.BankAccount("970436", "222")))
+        repo.upsertAccount(BankAccount("a3", "Three", QrSource.BankAccount("970422", "333")))
+
+        assertFalse(repo.moveAccount("missing", 1))
+        assertFalse(repo.moveAccount("a1", -1))
+        assertTrue(repo.moveAccount("a3", -1))
+        assertEquals(listOf("a1", "a3", "a2"), repo.getAccounts().map { it.id })
+
+        val snapshot = repo.snapshot.value
+        val freshRepo = QrWidgetRepository(FakeLocalStorage(), FakeImageStore())
+        freshRepo.replaceSnapshot(snapshot)
+        assertEquals(listOf("a1", "a3", "a2"), freshRepo.getAccounts().map { it.id })
     }
 }

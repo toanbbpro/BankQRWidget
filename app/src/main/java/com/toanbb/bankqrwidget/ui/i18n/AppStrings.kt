@@ -199,7 +199,24 @@ data class AppStrings(
     val darkSlotColorLabel: String,
     val darkTextColorLabel: String,
     val previewDarkModeChip: String,
-    val previewLightModeChip: String
+    val previewLightModeChip: String,
+    // Backup ZIP, Account Search/Category/Reorder, Mask Account (v0.4.3)
+    val accountCategoryLabel: String,
+    val categorySuggestions: List<String>,
+    val searchAccountsPlaceholder: String,
+    val allCategoriesFilter: String,
+    val noMatchingAccountsMsg: String,
+    val moveUpDesc: String,
+    val moveDownDesc: String,
+    val maskAccountNumberTitle: String,
+    val revealAccountDesc: String,
+    val hideAccountDesc: String,
+    val backupCardTitle: String,
+    val backupExportBtn: String,
+    val backupImportBtn: String,
+    val backupExportSuccessMsg: (Int) -> String,
+    val backupImportSuccessMsg: (Int) -> String,
+    val backupErrorMsg: String
 )
 
 val ViStrings = AppStrings(
@@ -385,7 +402,23 @@ val ViStrings = AppStrings(
     darkSlotColorLabel = "Màu ô (chế độ Tối)",
     darkTextColorLabel = "Màu chữ (chế độ Tối)",
     previewDarkModeChip = "Xem thử: Tối",
-    previewLightModeChip = "Xem thử: Sáng"
+    previewLightModeChip = "Xem thử: Sáng",
+    accountCategoryLabel = "Nhóm (tùy chọn)",
+    categorySuggestions = listOf("Cá nhân", "Kinh doanh", "Tiết kiệm"),
+    searchAccountsPlaceholder = "Tìm tên, ngân hàng, số TK...",
+    allCategoriesFilter = "Tất cả",
+    noMatchingAccountsMsg = "Không tìm thấy tài khoản phù hợp",
+    moveUpDesc = "Di chuyển lên",
+    moveDownDesc = "Di chuyển xuống",
+    maskAccountNumberTitle = "Che bớt STK trên popup QR",
+    revealAccountDesc = "Hiện đầy đủ STK",
+    hideAccountDesc = "Che bớt STK",
+    backupCardTitle = "Sao lưu & Khôi phục offline (.zip)",
+    backupExportBtn = "Xuất sao lưu",
+    backupImportBtn = "Khôi phục",
+    backupExportSuccessMsg = { "Đã xuất sao lưu (kèm $it ảnh QR)" },
+    backupImportSuccessMsg = { "Đã khôi phục $it tài khoản QR" },
+    backupErrorMsg = "Không thể xử lý tệp sao lưu"
 )
 
 val EnStrings = AppStrings(
@@ -571,7 +604,23 @@ val EnStrings = AppStrings(
     darkSlotColorLabel = "Tile color (Dark)",
     darkTextColorLabel = "Text color (Dark)",
     previewDarkModeChip = "Preview: Dark",
-    previewLightModeChip = "Preview: Light"
+    previewLightModeChip = "Preview: Light",
+    accountCategoryLabel = "Group (optional)",
+    categorySuggestions = listOf("Personal", "Business", "Savings"),
+    searchAccountsPlaceholder = "Search account, bank, number...",
+    allCategoriesFilter = "All",
+    noMatchingAccountsMsg = "No matching accounts found",
+    moveUpDesc = "Move up",
+    moveDownDesc = "Move down",
+    maskAccountNumberTitle = "Mask account number on QR popup",
+    revealAccountDesc = "Show full account number",
+    hideAccountDesc = "Mask account number",
+    backupCardTitle = "Offline Backup & Restore (.zip)",
+    backupExportBtn = "Export backup",
+    backupImportBtn = "Restore backup",
+    backupExportSuccessMsg = { "Exported backup with $it QR image(s)" },
+    backupImportSuccessMsg = { "Restored $it QR account(s)" },
+    backupErrorMsg = "Could not process backup file"
 )
 
 object AppStringsResolver {

@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
             onWidgetsChanged = {
                 WidgetUpdater.updateAllWidgets(this)
                 LockScreenCardNotifier.sync(this)
+                AppShortcutHelper.sync(this)
             }
         )
 

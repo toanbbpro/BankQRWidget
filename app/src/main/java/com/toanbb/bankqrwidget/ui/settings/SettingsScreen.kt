@@ -38,7 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -51,6 +55,8 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Translate
@@ -110,9 +116,11 @@ import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.BuildConfig
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.R
+import com.toanbb.bankqrwidget.data.BackupZipManager
 import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.data.update.ApkInstaller
 import com.toanbb.bankqrwidget.data.update.GitHubReleaseClient
+import com.toanbb.bankqrwidget.domain.logic.AccountFilter
 import com.toanbb.bankqrwidget.domain.logic.LockScreenResolver
 import com.toanbb.bankqrwidget.domain.logic.LockScreenStrategy
 import com.toanbb.bankqrwidget.domain.model.AppLanguage
@@ -171,6 +179,39 @@ fun SettingsScreen(
     var replayGuideMode by remember { mutableStateOf(false) }
     var showAppInfoDialog by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            val result = BackupZipManager.exportToUri(context, uri, snapshot)
+            scope.launch {
+                result.onSuccess { count ->
+                    snackbarHostState.showSnackbar(strings.backupExportSuccessMsg(count))
+                }.onFailure {
+                    snackbarHostState.showSnackbar(strings.backupErrorMsg)
+                }
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val result = BackupZipManager.importFromUri(context, uri)
+            scope.launch {
+                result.onSuccess { restored ->
+                    viewModel.replaceSnapshot(restored)
+                    snackbarHostState.showSnackbar(strings.backupImportSuccessMsg(restored.accounts.size))
+                }.onFailure {
+                    snackbarHostState.showSnackbar(strings.backupErrorMsg)
+                }
+            }
+        }
+    }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -428,13 +469,79 @@ fun SettingsScreen(
                                 description = strings.emptyAccountsDesc
                             )
                         } else {
+                            val categories = remember(snapshot.accounts) {
+                                AccountFilter.extractCategories(snapshot.accounts)
+                            }
+                            val filteredAccounts = remember(snapshot.accounts, searchQuery, selectedCategory) {
+                                AccountFilter.filter(
+                                    accounts = snapshot.accounts,
+                                    query = searchQuery,
+                                    selectedCategory = selectedCategory,
+                                    bankNameLookup = { acc ->
+                                        logoLoader?.resolveBank(acc)?.let { "${it.shortName} ${it.fullName}" }
+                                    }
+                                )
+                            }
+                            val canReorder = searchQuery.isBlank() && selectedCategory == null
+
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text(strings.searchAccountsPlaceholder, maxLines = 1) },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                trailingIcon = if (searchQuery.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(Icons.Default.Close, contentDescription = strings.closeAction)
+                                        }
+                                    }
+                                } else null,
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                            )
+
+                            if (categories.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = selectedCategory == null,
+                                        onClick = { selectedCategory = null },
+                                        label = { Text(strings.allCategoriesFilter) }
+                                    )
+                                    categories.forEach { cat ->
+                                        FilterChip(
+                                            selected = selectedCategory == cat,
+                                            onClick = {
+                                                selectedCategory = if (selectedCategory == cat) null else cat
+                                            },
+                                            label = { Text(cat) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (filteredAccounts.isEmpty()) {
+                                EmptyStateView(
+                                    icon = Icons.Default.Search,
+                                    title = strings.noMatchingAccountsMsg,
+                                    description = ""
+                                )
+                            } else {
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = 16.dp, vertical = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                items(snapshot.accounts, key = { it.id }) { account ->
+                                items(filteredAccounts.size, key = { idx -> filteredAccounts[idx].id }) { index ->
+                                    val account = filteredAccounts[index]
                                     val subtitle = when (val src = account.source) {
                                         is QrSource.BankAccount -> {
                                             val bank = BankCatalog.findByBin(src.bankBin)?.shortName ?: src.bankBin
@@ -512,10 +619,40 @@ fun SettingsScreen(
                                                     style = MaterialTheme.typography.titleMedium
                                                 )
                                                 Text(
-                                                    text = subtitle,
+                                                    text = if (account.category.isNotBlank()) {
+                                                        "$subtitle · ${account.category}"
+                                                    } else {
+                                                        subtitle
+                                                    },
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
+                                            }
+                                            if (canReorder && filteredAccounts.size > 1) {
+                                                Column {
+                                                    IconButton(
+                                                        onClick = { viewModel.moveAccount(account.id, -1) },
+                                                        enabled = index > 0,
+                                                        modifier = Modifier.size(28.dp)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.ArrowUpward,
+                                                            contentDescription = strings.moveUpDesc,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                    IconButton(
+                                                        onClick = { viewModel.moveAccount(account.id, 1) },
+                                                        enabled = index < filteredAccounts.lastIndex,
+                                                        modifier = Modifier.size(28.dp)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.ArrowDownward,
+                                                            contentDescription = strings.moveDownDesc,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
                                             IconButton(onClick = {
                                                 editingAccount = account
@@ -537,6 +674,7 @@ fun SettingsScreen(
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
@@ -687,6 +825,14 @@ fun SettingsScreen(
                                         viewModel.updateSettings(settings.copy(keepScreenOn = it))
                                     }
                                 )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingSwitchRow(
+                                    title = strings.maskAccountNumberTitle,
+                                    checked = settings.maskAccountNumber,
+                                    onCheckedChange = {
+                                        viewModel.updateSettings(settings.copy(maskAccountNumber = it))
+                                    }
+                                )
                             }
                         }
 
@@ -812,6 +958,58 @@ fun SettingsScreen(
                                                 }
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Offline ZIP Backup & Restore Card
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = strings.backupCardTitle,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { exportBackupLauncher.launch("bankqrwidget-backup.zip") },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Backup,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(strings.backupExportBtn, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Restore,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(strings.backupImportBtn, maxLines = 1)
                                     }
                                 }
                             }
