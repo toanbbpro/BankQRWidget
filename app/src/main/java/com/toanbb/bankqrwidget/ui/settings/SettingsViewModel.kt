@@ -25,19 +25,21 @@ class SettingsViewModel(
         source: QrSource,
         accentColorHex: Long,
         isVietnamese: Boolean = true,
-        category: String = ""
+        category: String = "",
+        customIconPath: String? = null
     ): ValidationResult {
         val result = AccountValidator.validate(displayName, source, isVietnamese)
         if (result is ValidationResult.Invalid) return result
 
-        val existingPresets = existingId?.let { repository.getAccountById(it)?.presets }.orEmpty()
+        val existing = existingId?.let { repository.getAccountById(it) }
         val account = BankAccount(
             id = existingId ?: UUID.randomUUID().toString(),
             displayName = displayName.trim(),
             source = source,
             accentColorHex = accentColorHex,
-            presets = existingPresets,
-            category = category.trim()
+            presets = existing?.presets.orEmpty(),
+            category = category.trim(),
+            customIconPath = customIconPath?.takeIf { it.isNotBlank() }
         )
         repository.upsertAccount(account)
         onWidgetsChanged()

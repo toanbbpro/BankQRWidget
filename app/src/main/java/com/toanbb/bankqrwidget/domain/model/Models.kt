@@ -45,7 +45,8 @@ data class BankAccount(
     val source: QrSource,
     val accentColorHex: Long = DEFAULT_ACCENT_COLOR,
     val presets: List<QrAmountPreset> = emptyList(),
-    val category: String = ""
+    val category: String = "",
+    val customIconPath: String? = null
 ) {
     companion object {
         const val DEFAULT_ACCENT_COLOR = 0xFF1565C0L
@@ -129,6 +130,9 @@ data class AppSettings(
     val showQrOnLockScreen: Boolean = true,
     val lockScreenAccountIds: List<String> = emptyList(),
     val maskAccountNumber: Boolean = false,
+    val requireAuthOnAppOpen: Boolean = false,
+    val requireAuthOnEditDelete: Boolean = false,
+    val requireAuthOnRestore: Boolean = false,
     val defaultBackgroundColor: Long = 0xFF101828L,
     val defaultTextColor: Long = 0xFFFFFFFFL,
     val defaultAccentColor: Long = 0xFF2563EBL,

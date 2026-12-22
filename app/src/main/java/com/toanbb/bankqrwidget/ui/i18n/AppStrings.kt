@@ -216,7 +216,22 @@ data class AppStrings(
     val backupImportBtn: String,
     val backupExportSuccessMsg: (Int) -> String,
     val backupImportSuccessMsg: (Int) -> String,
-    val backupErrorMsg: String
+    val backupErrorMsg: String,
+    // Bank Brand Colors, Custom Icon, Security Biometric Lock (v0.4.4)
+    val customIconLabel: String,
+    val pickCustomIconBtn: String,
+    val removeCustomIconBtn: String,
+    val securityCardTitle: String,
+    val securityAppOpenTitle: String,
+    val securityEditDeleteTitle: String,
+    val securityRestoreTitle: String,
+    val securityUnavailableMsg: String,
+    val biometricPromptTitle: String,
+    val biometricPromptAppSubtitle: String,
+    val biometricPromptActionSubtitle: String,
+    val appLockedTitle: String,
+    val appLockedSubtitle: String,
+    val unlockAppBtn: String
 )
 
 val ViStrings = AppStrings(
@@ -418,7 +433,21 @@ val ViStrings = AppStrings(
     backupImportBtn = "Khôi phục",
     backupExportSuccessMsg = { "Đã xuất sao lưu (kèm $it ảnh QR)" },
     backupImportSuccessMsg = { "Đã khôi phục $it tài khoản QR" },
-    backupErrorMsg = "Không thể xử lý tệp sao lưu"
+    backupErrorMsg = "Không thể xử lý tệp sao lưu",
+    customIconLabel = "Icon tùy chỉnh (tùy chọn)",
+    pickCustomIconBtn = "Chọn ảnh icon",
+    removeCustomIconBtn = "Xóa",
+    securityCardTitle = "Bảo mật",
+    securityAppOpenTitle = "Khóa khi mở app",
+    securityEditDeleteTitle = "Khóa khi sửa / xóa tài khoản",
+    securityRestoreTitle = "Khóa khi khôi phục sao lưu",
+    securityUnavailableMsg = "Vui lòng cài vân tay hoặc mật khẩu màn hình trong Cài đặt máy trước.",
+    biometricPromptTitle = "Xác thực bảo mật",
+    biometricPromptAppSubtitle = "Mở khóa Bank QR Widget",
+    biometricPromptActionSubtitle = "Xác thực trước khi chỉnh sửa hoặc khôi phục dữ liệu",
+    appLockedTitle = "Bank QR Widget đang khóa",
+    appLockedSubtitle = "Xác thực bằng vân tay hoặc mật khẩu máy để quản lý tài khoản & widget.",
+    unlockAppBtn = "Mở khóa"
 )
 
 val EnStrings = AppStrings(
@@ -620,7 +649,21 @@ val EnStrings = AppStrings(
     backupImportBtn = "Restore backup",
     backupExportSuccessMsg = { "Exported backup with $it QR image(s)" },
     backupImportSuccessMsg = { "Restored $it QR account(s)" },
-    backupErrorMsg = "Could not process backup file"
+    backupErrorMsg = "Could not process backup file",
+    customIconLabel = "Custom icon (optional)",
+    pickCustomIconBtn = "Choose icon",
+    removeCustomIconBtn = "Remove",
+    securityCardTitle = "Security",
+    securityAppOpenTitle = "Lock on app open",
+    securityEditDeleteTitle = "Lock edit / delete account",
+    securityRestoreTitle = "Lock backup restore",
+    securityUnavailableMsg = "Please set up fingerprint or screen lock in Android Settings first.",
+    biometricPromptTitle = "Verify identity",
+    biometricPromptAppSubtitle = "Unlock Bank QR Widget",
+    biometricPromptActionSubtitle = "Confirm before editing or restoring data",
+    appLockedTitle = "Bank QR Widget is locked",
+    appLockedSubtitle = "Verify with fingerprint or device PIN to manage accounts and widgets.",
+    unlockAppBtn = "Unlock"
 )
 
 object AppStringsResolver {

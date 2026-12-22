@@ -16,6 +16,9 @@ class InternalImageStore(private val context: Context) : ImageStore {
     private val imageDir: File
         get() = File(context.filesDir, "qr_images").apply { if (!exists()) mkdirs() }
 
+    private val customIconDir: File
+        get() = File(context.filesDir, "custom_icons").apply { if (!exists()) mkdirs() }
+
     fun importFromUri(accountId: String, uri: Uri): String? {
         val resolver = context.contentResolver
         val bitmap = resolver.openInputStream(uri)?.use { stream ->
@@ -26,6 +29,24 @@ class InternalImageStore(private val context: Context) : ImageStore {
         val outFile = File(imageDir, "${accountId}_${System.currentTimeMillis()}.jpg")
         FileOutputStream(outFile).use { fos ->
             scaled.compress(Bitmap.CompressFormat.JPEG, 92, fos)
+        }
+        if (scaled !== bitmap) {
+            scaled.recycle()
+        }
+        bitmap.recycle()
+        return outFile.absolutePath
+    }
+
+    fun importCustomIcon(accountId: String, uri: Uri): String? {
+        val resolver = context.contentResolver
+        val bitmap = resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream)
+        } ?: return null
+
+        val scaled = scaleDownIfNeeded(bitmap, MAX_ICON_PX)
+        val outFile = File(customIconDir, "${accountId}_icon_${System.currentTimeMillis()}.png")
+        FileOutputStream(outFile).use { fos ->
+            scaled.compress(Bitmap.CompressFormat.PNG, 95, fos)
         }
         if (scaled !== bitmap) {
             scaled.recycle()
@@ -64,5 +85,6 @@ class InternalImageStore(private val context: Context) : ImageStore {
 
     companion object {
         private const val MAX_DIMENSION_PX = 1440
+        private const val MAX_ICON_PX = 256
     }
 }

@@ -113,6 +113,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import com.toanbb.bankqrwidget.BuildConfig
 import com.toanbb.bankqrwidget.QrWidgetApp
 import com.toanbb.bankqrwidget.R
@@ -181,6 +182,39 @@ fun SettingsScreen(
     var showSupportDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+
+    fun runWithOptionalAuth(requireAuth: Boolean, action: () -> Unit) {
+        val activity = context as? FragmentActivity
+        if (!requireAuth || activity == null || !BiometricAuthHelper.canAuthenticate(context)) {
+            action()
+            return
+        }
+        BiometricAuthHelper.authenticate(
+            activity = activity,
+            title = strings.biometricPromptTitle,
+            subtitle = strings.biometricPromptActionSubtitle,
+            onSuccess = action
+        )
+    }
+
+    fun toggleSecurityOption(enable: Boolean, apply: (Boolean) -> Unit) {
+        if (!enable) {
+            apply(false)
+            return
+        }
+        val activity = context as? FragmentActivity
+        if (activity == null || !BiometricAuthHelper.canAuthenticate(context)) {
+            scope.launch { snackbarHostState.showSnackbar(strings.securityUnavailableMsg) }
+            return
+        }
+        BiometricAuthHelper.authenticate(
+            activity = activity,
+            title = strings.biometricPromptTitle,
+            subtitle = strings.biometricPromptActionSubtitle,
+            onSuccess = { apply(true) },
+            onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+        )
+    }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
@@ -655,16 +689,22 @@ fun SettingsScreen(
                                                 }
                                             }
                                             IconButton(onClick = {
-                                                editingAccount = account
-                                                pendingDraft = null
-                                                showAccountDialog = true
+                                                runWithOptionalAuth(snapshot.settings.requireAuthOnEditDelete) {
+                                                    editingAccount = account
+                                                    pendingDraft = null
+                                                    showAccountDialog = true
+                                                }
                                             }) {
                                                 Icon(
                                                     Icons.Default.Edit,
                                                     contentDescription = strings.editDesc(account.displayName)
                                                 )
                                             }
-                                            IconButton(onClick = { pendingDeleteAccount = account }) {
+                                            IconButton(onClick = {
+                                                runWithOptionalAuth(snapshot.settings.requireAuthOnEditDelete) {
+                                                    pendingDeleteAccount = account
+                                                }
+                                            }) {
                                                 Icon(
                                                     Icons.Default.Delete,
                                                     contentDescription = strings.deleteDesc(account.displayName),
@@ -998,7 +1038,9 @@ fun SettingsScreen(
                                     }
                                     OutlinedButton(
                                         onClick = {
-                                            importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                            runWithOptionalAuth(settings.requireAuthOnRestore) {
+                                                importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                            }
                                         },
                                         modifier = Modifier.weight(1f),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
@@ -1012,6 +1054,50 @@ fun SettingsScreen(
                                         Text(strings.backupImportBtn, maxLines = 1)
                                     }
                                 }
+                            }
+                        }
+
+                        // Security Card (3 independent biometric/passcode switches)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = strings.securityCardTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                                )
+                                SettingSwitchRow(
+                                    title = strings.securityAppOpenTitle,
+                                    checked = settings.requireAuthOnAppOpen,
+                                    onCheckedChange = { enable ->
+                                        toggleSecurityOption(enable) {
+                                            viewModel.updateSettings(settings.copy(requireAuthOnAppOpen = it))
+                                        }
+                                    }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingSwitchRow(
+                                    title = strings.securityEditDeleteTitle,
+                                    checked = settings.requireAuthOnEditDelete,
+                                    onCheckedChange = { enable ->
+                                        toggleSecurityOption(enable) {
+                                            viewModel.updateSettings(settings.copy(requireAuthOnEditDelete = it))
+                                        }
+                                    }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                                SettingSwitchRow(
+                                    title = strings.securityRestoreTitle,
+                                    checked = settings.requireAuthOnRestore,
+                                    onCheckedChange = { enable ->
+                                        toggleSecurityOption(enable) {
+                                            viewModel.updateSettings(settings.copy(requireAuthOnRestore = it))
+                                        }
+                                    }
+                                )
                             }
                         }
 

@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.QrWidgetApp
+import com.toanbb.bankqrwidget.data.BankBrandColors
 import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.domain.logic.ValidationResult
 import com.toanbb.bankqrwidget.domain.model.BankAccount
@@ -103,9 +104,17 @@ fun AccountEditorDialog(
         mutableStateOf(initial?.displayName ?: initialDraft?.displayName ?: "")
     }
     var accentColor by remember {
-        mutableLongStateOf(initial?.accentColorHex ?: BankAccount.DEFAULT_ACCENT_COLOR)
+        val defaultOrBrand = initial?.accentColorHex ?: run {
+            val draftBank = initialDraft?.source as? QrSource.BankAccount
+            val draftRaw = initialDraft?.source as? QrSource.RawPayload
+            BankBrandColors.findColorHex(draftRaw?.bankCode, draftBank?.bankBin ?: draftRaw?.bankBin)
+                ?: BankAccount.DEFAULT_ACCENT_COLOR
+        }
+        mutableLongStateOf(defaultOrBrand)
     }
     var category by remember { mutableStateOf(initial?.category ?: "") }
+    var customIconPath by remember { mutableStateOf(initial?.customIconPath) }
+    var hasCustomAccentOverride by remember { mutableStateOf(initial != null) }
 
     val initialMode = when (effectiveSource) {
         is QrSource.SavedImage -> AccountMode.SAVED_IMAGE
@@ -207,6 +216,19 @@ fun AccountEditorDialog(
                 } else {
                     errorMessage = strings.imageReadError
                 }
+            }
+        }
+    }
+
+    val customIconLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val importedIcon = app.imageStore.importCustomIcon(tempId, uri)
+            if (importedIcon != null) {
+                customIconPath = importedIcon
+            } else {
+                errorMessage = strings.imageReadError
             }
         }
     }
@@ -356,6 +378,11 @@ fun AccountEditorDialog(
                                         text = { Text("${bank.shortName} · ${bank.napasBin}") },
                                         onClick = {
                                             selectedBankBin = bank.napasBin
+                                            if (!hasCustomAccentOverride) {
+                                                BankBrandColors.findColorHex(bank.code, bank.napasBin)?.let { brandHex ->
+                                                    accentColor = brandHex
+                                                }
+                                            }
                                             bankMenuExpanded = false
                                         }
                                     )
@@ -504,6 +531,41 @@ fun AccountEditorDialog(
                     }
                 }
 
+                Text(strings.customIconLabel, style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val customIconBitmap = remember(customIconPath) {
+                        customIconPath?.let { app.imageStore.loadBitmap(it) }
+                    }
+                    if (customIconBitmap != null) {
+                        Image(
+                            bitmap = customIconBitmap.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            customIconLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    ) {
+                        Text(strings.pickCustomIconBtn)
+                    }
+                    if (!customIconPath.isNullOrBlank()) {
+                        TextButton(onClick = { customIconPath = null }) {
+                            Text(strings.removeCustomIconBtn)
+                        }
+                    }
+                }
+
                 Text(strings.accentColorLabel, style = MaterialTheme.typography.labelLarge)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -516,7 +578,10 @@ fun AccountEditorDialog(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .clickable { accentColor = preset.hex }
+                                .clickable {
+                                    accentColor = preset.hex
+                                    hasCustomAccentOverride = true
+                                }
                                 .semantics {
                                     contentDescription = colorLabel
                                     role = Role.RadioButton
@@ -576,7 +641,8 @@ fun AccountEditorDialog(
                             source = source,
                             accentColorHex = accentColor,
                             isVietnamese = strings.isVietnamese,
-                            category = category
+                            category = category,
+                            customIconPath = customIconPath
                         )
                     ) {
                         is ValidationResult.Valid -> onSaved()

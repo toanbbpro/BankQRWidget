@@ -57,6 +57,9 @@ class QrWidgetRepository(
         ) {
             imageStore.deleteImage(existing.source.imagePath)
         }
+        if (existing?.customIconPath != null && existing.customIconPath != account.customIconPath) {
+            imageStore.deleteImage(existing.customIconPath)
+        }
 
         val updatedAccounts = if (existing == null) {
             current.accounts + account
@@ -72,6 +75,7 @@ class QrWidgetRepository(
         if (target.source is QrSource.SavedImage) {
             imageStore.deleteImage(target.source.imagePath)
         }
+        target.customIconPath?.let { imageStore.deleteImage(it) }
 
         val updatedAccounts = current.accounts.filterNot { it.id == accountId }
         val updatedWidgets = current.widgets.map { widget ->

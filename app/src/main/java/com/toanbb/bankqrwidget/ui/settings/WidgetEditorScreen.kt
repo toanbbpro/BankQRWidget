@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.toanbb.bankqrwidget.QrWidgetApp
+import com.toanbb.bankqrwidget.data.BankBrandColors
 import com.toanbb.bankqrwidget.data.BankCatalog
 import com.toanbb.bankqrwidget.domain.logic.WidgetConfigResolver
 import com.toanbb.bankqrwidget.domain.logic.WidgetPresetId
@@ -159,10 +160,11 @@ fun WidgetEditorScreen(
                         FilterChip(
                             selected = false,
                             onClick = {
+                                val resolvedBrand = BankBrandColors.findForAccount(slot0Account)
                                 config = WidgetStylePresets.applyPreset(
                                     target = config,
                                     preset = presetId,
-                                    brandColorHex = slot0Account?.accentColorHex
+                                    brandColorHex = resolvedBrand
                                 )
                             },
                             label = { Text(presetLabel) }

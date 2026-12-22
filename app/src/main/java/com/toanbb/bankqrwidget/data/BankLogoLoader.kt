@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import com.toanbb.bankqrwidget.domain.model.BankAccount
 import com.toanbb.bankqrwidget.domain.model.BankInfo
 import com.toanbb.bankqrwidget.domain.model.QrSource
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 class BankLogoLoader(private val context: Context) {
@@ -36,5 +37,20 @@ class BankLogoLoader(private val context: Context) {
         }
     }
 
-    fun loadLogoForAccount(account: BankAccount?): Bitmap? = loadLogo(resolveBank(account))
+    fun loadLogoForAccount(account: BankAccount?): Bitmap? {
+        account ?: return null
+        val customPath = account.customIconPath
+        if (!customPath.isNullOrBlank()) {
+            cache[customPath]?.let { return it }
+            val file = File(customPath)
+            if (file.exists()) {
+                val decoded = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+                if (decoded != null) {
+                    cache[customPath] = decoded
+                    return decoded
+                }
+            }
+        }
+        return loadLogo(resolveBank(account))
+    }
 }

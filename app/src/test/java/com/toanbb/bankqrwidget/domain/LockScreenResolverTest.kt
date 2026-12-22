@@ -85,5 +85,8 @@ class LockScreenResolverTest {
         assertFalse(legacy.lockScreenCardEnabled)
         assertTrue(legacy.showQrOnLockScreen)
         assertEquals(emptyList<String>(), legacy.lockScreenAccountIds)
+        assertFalse(legacy.requireAuthOnAppOpen)
+        assertFalse(legacy.requireAuthOnEditDelete)
+        assertFalse(legacy.requireAuthOnRestore)
     }
 }

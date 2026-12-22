@@ -46,9 +46,9 @@ object BackupHelper {
     }
 
     fun collectReferencedImagePaths(snapshot: AppDataSnapshot): List<String> {
-        return snapshot.accounts
-            .mapNotNull { (it.source as? QrSource.SavedImage)?.imagePath }
-            .distinct()
+        val qrImages = snapshot.accounts.mapNotNull { (it.source as? QrSource.SavedImage)?.imagePath }
+        val customIcons = snapshot.accounts.mapNotNull { it.customIconPath?.takeIf { p -> p.isNotBlank() } }
+        return (qrImages + customIcons).distinct()
     }
 
     fun remapImagePaths(
@@ -56,18 +56,19 @@ object BackupHelper {
         restoredPathByFileName: Map<String, String>
     ): AppDataSnapshot {
         val updatedAccounts = snapshot.accounts.map { account ->
-            when (val source = account.source) {
+            val remappedSource = when (val source = account.source) {
                 is QrSource.SavedImage -> {
                     val fileName = source.imagePath.replace('\\', '/').substringAfterLast('/')
                     val remapped = restoredPathByFileName[fileName]
-                    if (remapped != null) {
-                        account.copy(source = source.copy(imagePath = remapped))
-                    } else {
-                        account
-                    }
+                    if (remapped != null) source.copy(imagePath = remapped) else source
                 }
-                else -> account
+                else -> source
             }
+            val remappedIcon = account.customIconPath?.let { path ->
+                val fileName = path.replace('\\', '/').substringAfterLast('/')
+                restoredPathByFileName[fileName] ?: path
+            }
+            account.copy(source = remappedSource, customIconPath = remappedIcon)
         }
         val sanitizedWidgets = snapshot.widgets.map { WidgetConfigResolver.sanitize(it) }
         return snapshot.copy(accounts = updatedAccounts, widgets = sanitizedWidgets)

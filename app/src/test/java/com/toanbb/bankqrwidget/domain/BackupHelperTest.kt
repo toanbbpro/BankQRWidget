@@ -44,10 +44,10 @@ class BackupHelperTest {
     }
 
     @Test
-    fun `collectReferencedImagePaths and remapImagePaths update saved image paths`() {
+    fun `collectReferencedImagePaths and remapImagePaths update saved image and custom icon paths`() {
         val snapshot = AppDataSnapshot(
             accounts = listOf(
-                BankAccount("a1", "TPB", QrSource.BankAccount("970423", "111")),
+                BankAccount("a1", "TPB", QrSource.BankAccount("970423", "111"), customIconPath = "/old/phone/icon_1.png"),
                 BankAccount("a2", "Img", QrSource.SavedImage("/old/phone/qr_1.jpg")),
                 BankAccount("a3", "ImgMissing", QrSource.SavedImage("/old/phone/missing.jpg"))
             ),
@@ -55,12 +55,16 @@ class BackupHelperTest {
         )
 
         val refs = BackupHelper.collectReferencedImagePaths(snapshot)
-        assertEquals(listOf("/old/phone/qr_1.jpg", "/old/phone/missing.jpg"), refs)
+        assertEquals(listOf("/old/phone/qr_1.jpg", "/old/phone/missing.jpg", "/old/phone/icon_1.png"), refs)
 
         val remapped = BackupHelper.remapImagePaths(
             snapshot,
-            mapOf("qr_1.jpg" to "/new/phone/qr_images/qr_1.jpg")
+            mapOf(
+                "qr_1.jpg" to "/new/phone/qr_images/qr_1.jpg",
+                "icon_1.png" to "/new/phone/custom_icons/icon_1.png"
+            )
         )
+        assertEquals("/new/phone/custom_icons/icon_1.png", remapped.accounts[0].customIconPath)
         assertEquals("/new/phone/qr_images/qr_1.jpg", (remapped.accounts[1].source as QrSource.SavedImage).imagePath)
         assertEquals("/old/phone/missing.jpg", (remapped.accounts[2].source as QrSource.SavedImage).imagePath)
         assertEquals(false, remapped.widgets[0].showDirectQr)

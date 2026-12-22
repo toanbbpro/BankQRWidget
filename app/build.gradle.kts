@@ -17,8 +17,8 @@ android {
         applicationId = "com.toanbb.bankqrwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 12
-        versionName = (project.findProperty("appVersionName") as String?) ?: "0.4.3"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 13
+        versionName = (project.findProperty("appVersionName") as String?) ?: "0.4.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -137,6 +137,7 @@ val jacocoExclusions = listOf(
     "**/com/toanbb/bankqrwidget/data/BackupZipManager*.class",
     "**/com/toanbb/bankqrwidget/data/BankLogoLoader*.class",
     "**/com/toanbb/bankqrwidget/ui/settings/AppShortcutHelper*.class",
+    "**/com/toanbb/bankqrwidget/ui/settings/BiometricAuthHelper*.class",
     "**/com/toanbb/bankqrwidget/data/update/ApkInstaller*.class",
     "**/com/toanbb/bankqrwidget/data/update/PlayInAppUpdateHelper*.class"
 )
@@ -208,6 +209,7 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
